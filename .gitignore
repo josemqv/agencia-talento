@@ -6,3 +6,8 @@ uploads/
 public/uploads/
 public/api/config.php
 .talento-sessions/
+
+# Carga inicial: datos reales del cliente (teléfonos, correos, fotos).
+database/seed.sql
+client-assets/*
+!client-assets/ejemplo/

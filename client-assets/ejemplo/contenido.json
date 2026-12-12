@@ -1,0 +1,81 @@
+{
+    "categorias": [
+        "Edecanes",
+        "Protocolo",
+        "Pasarela",
+        "Activaciones"
+    ],
+    "servicios": [
+        {
+            "nombre": "Edecanes AAA",
+            "descripcion": "Atención e imagen para stands, lanzamientos y eventos de marca. (Texto de ejemplo.)",
+            "tarifa": "Desde $000.000 por jornada (ejemplo)"
+        },
+        {
+            "nombre": "Protocolo VIP",
+            "descripcion": "Recepción y acompañamiento de invitados especiales y autoridades. (Texto de ejemplo.)",
+            "tarifa": "Desde $000.000 por jornada (ejemplo)"
+        },
+        {
+            "nombre": "Activaciones BTL",
+            "descripcion": "Promotores para activaciones, degustaciones y entrega de muestras. (Texto de ejemplo.)",
+            "tarifa": "Desde $000.000 por jornada (ejemplo)"
+        },
+        {
+            "nombre": "Modelos de Pasarela",
+            "descripcion": "Modelos para desfiles, muestras de moda y sesiones de catálogo. (Texto de ejemplo.)",
+            "tarifa": "Desde $000.000 por jornada (ejemplo)"
+        },
+        {
+            "nombre": "Staff de Congresos",
+            "descripcion": "Registro, acreditación y apoyo en salas para congresos y ferias. (Texto de ejemplo.)",
+            "tarifa": "Desde $000.000 por jornada (ejemplo)"
+        }
+    ],
+    "faqs": [
+        {
+            "pregunta": "¿Cómo solicito una cotización?",
+            "respuesta": "Escríbenos por WhatsApp o correo con la fecha, la ciudad y el tipo de evento. (Respuesta de ejemplo.)"
+        },
+        {
+            "pregunta": "¿Con cuánta anticipación debo reservar?",
+            "respuesta": "Recomendamos al menos una semana. (Respuesta de ejemplo.)"
+        },
+        {
+            "pregunta": "¿Trabajan fuera de la ciudad?",
+            "respuesta": "Sí, con costos de desplazamiento aparte. (Respuesta de ejemplo.)"
+        },
+        {
+            "pregunta": "¿Son reales los perfiles de este sitio?",
+            "respuesta": "No: son datos de ejemplo con siluetas dibujadas, para probar el catálogo."
+        }
+    ],
+    "ajustes": {
+        "nombre_agencia": "Agencia de Ejemplo",
+        "whatsapp": "000 000 0000",
+        "correo": "contacto@example.com",
+        "telefono": "000 000 0000",
+        "direccion": "Calle Ejemplo 123, Ciudad Ficticia",
+        "instagram": "https://example.com/instagram",
+        "facebook": "https://example.com/facebook",
+        "tiktok": "https://example.com/tiktok",
+        "hero_titulo": "Talento para tu próximo evento",
+        "hero_texto": "Edecanes, protocolo, pasarela y activaciones. Contenido de ejemplo para probar el sitio.",
+        "sobre_texto": "Agencia ficticia creada como ejemplo. Sustituye este texto desde el panel de administración.",
+        "metricas": [
+            {
+                "etiqueta": "Eventos (ejemplo)",
+                "valor": "120+"
+            },
+            {
+                "etiqueta": "Perfiles (ejemplo)",
+                "valor": "8"
+            },
+            {
+                "etiqueta": "Ciudades (ejemplo)",
+                "valor": "4"
+            }
+        ],
+        "mostrar_tarifas": false
+    }
+}

@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
+import FavoriteButton from '../components/FavoriteButton'
+import MobileBar from '../components/MobileBar'
 import QuoteButtons from '../components/QuoteButtons'
 import Silhouette from '../components/Silhouette'
 import { useSite, useTitle } from '../components/site'
@@ -11,16 +13,38 @@ import { useResource } from '../lib/useResource'
 function Gallery({ talent }: { talent: Talent }) {
   const [index, setIndex] = useState(0)
   const photos = photosMainFirst(talent.fotos)
+  const touch = useRef(0)
   if (photos.length === 0) return <Silhouette className="aspect-3/4 w-full" />
   const position = Math.min(index, photos.length - 1)
 
+  const go = (delta: number) => setIndex((position + delta + photos.length) % photos.length)
+  const ARROW = 'absolute top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-2xl text-noche shadow-md'
   return (
     <div>
-      <img
-        src={uploadUrl(photos[position].archivo)}
-        alt={`${talent.nombre}, foto ${position + 1} de ${photos.length}`}
-        className="aspect-3/4 w-full bg-fondo object-cover"
-      />
+      <div
+        className="relative"
+        onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
+        onTouchEnd={(e) => {
+          const dx = e.changedTouches[0].clientX - touch.current
+          if (photos.length > 1 && Math.abs(dx) > 40) go(dx < 0 ? 1 : -1)
+        }}
+      >
+        <img
+          src={uploadUrl(photos[position].archivo)}
+          alt={`${talent.nombre}, foto ${position + 1} de ${photos.length}`}
+          className="aspect-3/4 w-full bg-fondo object-cover"
+        />
+        {photos.length > 1 && (
+          <>
+            <button type="button" aria-label="Foto anterior" className={`${ARROW} left-2`} onClick={() => go(-1)}>
+              ‹
+            </button>
+            <button type="button" aria-label="Foto siguiente" className={`${ARROW} right-2`} onClick={() => go(1)}>
+              ›
+            </button>
+          </>
+        )}
+      </div>
       {photos.length > 1 && (
         <ul className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-5">
           {photos.map((photo, i) => (
@@ -64,6 +88,9 @@ function Ficha({ talent }: { talent: Talent }) {
   const facts = [
     ['Estatura', talent.estatura ? `${talent.estatura} cm` : ''],
     ['Ciudad', talent.ciudad],
+    ['Provincia', talent.provincia],
+    ['Idiomas', talent.idiomas],
+    ['Medidas', talent.medidas],
     ['Categoría', category],
     ['Código', talent.codigo],
     ['Tarifa', settings?.mostrar_tarifas ? talent.tarifa : ''],
@@ -78,7 +105,10 @@ function Ficha({ talent }: { talent: Talent }) {
       <div className="mt-2 grid items-start gap-8 md:grid-cols-2 lg:gap-14">
         <Gallery talent={talent} />
         <div className="md:sticky md:top-6">
-          <h1 className="titular text-4xl sm:text-6xl">{talent.nombre}</h1>
+          <div className="flex items-start justify-between gap-4">
+            <h1 className="titular text-4xl sm:text-6xl">{talent.nombre}</h1>
+            <FavoriteButton talent={talent} className="shrink-0 border border-borde" />
+          </div>
           <dl className="mt-6 grid grid-cols-2 gap-x-6 border-t-4 border-cobalto">
             {facts.map(([label, value]) => (
               <div key={label} className="border-b border-borde py-3">
@@ -95,6 +125,7 @@ function Ficha({ talent }: { talent: Talent }) {
           {talent.descripcion && <p className="mt-8 max-w-prose whitespace-pre-line">{talent.descripcion}</p>}
         </div>
       </div>
+      <MobileBar mensaje={`Hola, quiero cotizar a ${talent.nombre} (código ${talent.codigo}).\n${url}`} />
     </article>
   )
 }

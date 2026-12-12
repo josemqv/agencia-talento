@@ -4,6 +4,7 @@ import { ErrorState, Loading } from '../components/States'
 import { apiGet, setSessionExpiredHandler } from '../lib/api'
 import type { AuthState } from '../lib/types'
 import Categories from './Categories'
+import Events from './Events'
 import Layout from './Layout'
 import Login from './Login'
 import Password from './Password'
@@ -83,6 +84,7 @@ export default function AdminApp() {
             <Route path="talento/nuevo" element={<TalentForm />} />
             <Route path="talento/:id" element={<TalentForm />} />
             <Route path="servicios" element={<Services />} />
+            <Route path="eventos" element={<Events />} />
             <Route path="categorias" element={<Categories />} />
             <Route path="ajustes" element={<Settings />} />
             <Route path="contrasena" element={<Password />} />

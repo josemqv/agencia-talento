@@ -6,7 +6,7 @@ import { DEFAULT_NAME, useSite, useTitle } from '../components/site'
 import { ErrorState, Loading } from '../components/States'
 import TalentGrid from '../components/TalentCard'
 import { photosMainFirst, uploadUrl } from '../lib/media'
-import type { Service, Talent } from '../lib/types'
+import type { Evento, Service, Talent } from '../lib/types'
 import { useResource } from '../lib/useResource'
 
 /** Escalonado de las fotos de portada, como un grupo sobre el ciclorama. */
@@ -17,6 +17,7 @@ export default function Inicio() {
   const { settings, error, reload } = useSite()
   const talents = useResource<Talent[]>('talent.php')
   const services = useResource<Service[]>('services.php')
+  const events = useResource<Evento[]>('events.php')
   useTitle()
 
   if (error) {
@@ -29,13 +30,22 @@ export default function Inicio() {
   if (!settings) return <Loading />
 
   const all = talents.data ?? []
+  const gallery = (events.data ?? []).filter((event) => event.imagen)
+  // La portada usa la foto del primer evento; sin eventos queda el color liso.
+  const cover = gallery[0]?.imagen
 
   return (
     <>
-      <section className="sobre-oscuro bg-cobalto text-white">
-        <div className="mx-auto grid max-w-7xl gap-10 px-4 pt-12 sm:px-8 lg:grid-cols-2 lg:pt-20">
+      <section className="sobre-oscuro relative isolate bg-cobalto text-white">
+        {cover && (
+          <>
+            <img src={uploadUrl(cover)} alt="" className="absolute inset-0 -z-20 size-full object-cover" />
+            <div aria-hidden="true" className="absolute inset-0 -z-10 bg-linear-to-r from-noche/90 via-noche/75 to-noche/45" />
+          </>
+        )}
+        <div className="mx-auto grid max-w-7xl gap-10 px-4 pt-12 sm:px-8 lg:min-h-[38rem] lg:grid-cols-2 lg:pt-20">
           <div className={`self-center lg:pb-20 ${all.length === 0 ? 'pb-14' : ''}`}>
-            <h1 className="titular text-[clamp(2.125rem,7.5vw,4.25rem)]">
+            <h1 className="titular text-[clamp(2.25rem,8vw,4.5rem)] uppercase lg:text-[clamp(2.5rem,4.6vw,4.25rem)]">
               {settings.hero_titulo || settings.nombre_agencia || DEFAULT_NAME}
             </h1>
             {settings.hero_texto && <p className="mt-5 max-w-prose text-lg whitespace-pre-line">{settings.hero_texto}</p>}
@@ -109,6 +119,24 @@ export default function Inicio() {
               Servicios
             </h2>
             <ServiceList services={services.data} heading="h3" />
+          </section>
+        )}
+
+        {gallery.length > 0 && (
+          <section aria-labelledby="eventos">
+            <h2 id="eventos" className={`${SECTION_TITLE} mb-8`}>
+              Eventos realizados
+            </h2>
+            <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
+              {gallery.map((event) => (
+                <li key={event.id}>
+                  <figure>
+                    <img src={uploadUrl(event.imagen!)} alt="" loading="lazy" className="aspect-4/3 w-full bg-fondo object-cover" />
+                    <figcaption className="nombre mt-2">{event.nombre}</figcaption>
+                  </figure>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
 

@@ -106,6 +106,10 @@ Cuerpo `{"current": "...", "password": "..."}`. Sesión + CSRF.
 
 `nombre` obligatorio, máx. 120; `descripcion` máx. 5000; `tarifa` texto libre, máx. 80. La imagen se sube por `upload.php`: un `imagen` de texto en el cuerpo (p. ej. el recibido antes) se ignora, nunca da 422; solo `null` tiene efecto.
 
+## events.php
+
+Galería de trabajos realizados. Mismas operaciones comunes que services (lectura, `?admin=1`, crear, editar, borrar, `action=reorder`). Forma: `{ id, nombre, imagen, visible, orden }`. `nombre` obligatorio, máx. 120. La foto se sube por `upload.php` con `target=event`. La lectura pública solo devuelve los visibles que ya tienen foto. La primera es la portada del sitio.
+
 ## settings.php
 
 ### `GET settings.php`
@@ -165,6 +169,8 @@ TalentInput = {
 `codigo` es inmutable: en `PUT` se puede omitir o repetir igual; un valor distinto responde 422.
 
 `contacto` en `PUT` se combina con lo guardado: una clave omitida se conserva y `""` la borra (`{"contacto": {"email": ""}}` borra el correo y deja el teléfono).
+
+Campos de perfil añadidos: `provincia` (máx. 40), `idiomas` (máx. 120, separados por comas) y `medidas` (máx. 80); texto, opcionales y públicos.
 
 ## upload.php
 

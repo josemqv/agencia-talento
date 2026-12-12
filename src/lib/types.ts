@@ -35,6 +35,10 @@ export interface Talent {
   ciudad: string
   /** En centímetros. */
   estatura: number | null
+  provincia: string
+  /** Separados por comas. */
+  idiomas: string
+  medidas: string
   descripcion: string
   /** Ausente en respuestas públicas si `mostrar_tarifas` es false. */
   tarifa?: string
@@ -52,6 +56,16 @@ export interface Service {
   descripcion: string
   /** Ausente en respuestas públicas si `mostrar_tarifas` es false. */
   tarifa?: string
+  /** Ruta relativa a uploads/. */
+  imagen: string | null
+  visible: boolean
+  orden: number
+}
+
+/** Trabajo realizado, en la galería. */
+export interface Evento {
+  id: number
+  nombre: string
   /** Ruta relativa a uploads/. */
   imagen: string | null
   visible: boolean

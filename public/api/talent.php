@@ -10,7 +10,7 @@ require __DIR__ . '/lib/content.php';
 function talent_list(bool $admin, array $where = [], array $params = [], ?bool $withRate = null): array
 {
     $columns = 't.id, t.codigo, t.slug, t.nombre, t.categoria_id, t.ciudad, t.estatura, t.descripcion, t.tarifa,'
-        . ' t.visible, t.orden';
+        . ' t.provincia, t.idiomas, t.medidas, t.visible, t.orden';
     $from = 'talent t';
     if ($admin) {
         $columns .= ", COALESCE(p.telefono, '') AS telefono, COALESCE(p.email, '') AS email";
@@ -68,7 +68,8 @@ function talent_fields(bool $creating): array
     if ($creating || array_key_exists('nombre', $body)) {
         $fields['nombre'] = text_value($body['nombre'] ?? '', 'Nombre', 120, true);
     }
-    $texts = ['ciudad' => ['Ciudad', 80], 'descripcion' => ['Descripción', 5000], 'tarifa' => ['Tarifa', 80]];
+    $texts = ['ciudad' => ['Ciudad', 80], 'descripcion' => ['Descripción', 5000], 'tarifa' => ['Tarifa', 80],
+        'provincia' => ['Provincia', 40], 'idiomas' => ['Idiomas', 120], 'medidas' => ['Medidas', 80]];
     foreach ($texts as $name => [$label, $max]) {
         if (array_key_exists($name, $body)) {
             $fields[$name] = text_value($body[$name], $label, $max);

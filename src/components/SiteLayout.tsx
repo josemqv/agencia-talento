@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { soloDigitos } from '../lib/contact'
+import { useFavoritos } from '../lib/favoritos'
 import { uploadUrl } from '../lib/media'
 import type { Settings } from '../lib/types'
 import { useResource } from '../lib/useResource'
+import MobileBar from './MobileBar'
 import QuoteButtons from './QuoteButtons'
 import { DEFAULT_NAME, SiteContext } from './site'
 
@@ -29,6 +31,9 @@ export default function SiteLayout() {
   const main = useRef<HTMLElement>(null)
   const previousPath = useRef(pathname)
   const loaded = settings !== null
+  const favoritos = useFavoritos().ids.length
+  // El perfil pone su propia barra y en favoritos ya están los botones.
+  const bar = !pathname.startsWith('/modelo/') && pathname !== '/seleccion'
 
   // Al cambiar de página: arriba y con el foco en el contenido (lectores de pantalla).
   useEffect(() => {
@@ -52,7 +57,7 @@ export default function SiteLayout() {
 
   return (
     <SiteContext value={{ settings, error, reload }}>
-      <div className="flex min-h-screen flex-col">
+      <div className="flex min-h-screen flex-col max-md:pb-16">
         <a href="#contenido" className="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:bg-white focus:p-3">
           Saltar al contenido
         </a>
@@ -75,6 +80,13 @@ export default function SiteLayout() {
                   )}
                 </li>
               ))}
+              {favoritos > 0 && (
+                <li>
+                  <NavLink to="/seleccion" className={`${NAV_LINK} aria-[current=page]:text-cobalto aria-[current=page]:underline`}>
+                    Favoritos ({favoritos})
+                  </NavLink>
+                </li>
+              )}
             </ul>
           </nav>
         </header>
@@ -82,6 +94,8 @@ export default function SiteLayout() {
         <main id="contenido" ref={main} tabIndex={-1} className="grow">
           <Outlet />
         </main>
+
+        {bar && <MobileBar mensaje="Hola, quiero una cotización." />}
 
         <footer id="contacto" tabIndex={-1} className="sobre-oscuro mt-20 bg-noche text-white">
           <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-8 md:grid-cols-2">

@@ -11,7 +11,7 @@ export function imageProblem(file: File): string {
 }
 
 /** Sube una imagen por petición: así un lote grande no supera el límite del servidor. */
-export function uploadImage<T>(target: 'talent' | 'service' | 'logo', file: File, id?: number): Promise<T> {
+export function uploadImage<T>(target: 'talent' | 'service' | 'event' | 'logo', file: File, id?: number): Promise<T> {
   const problem = imageProblem(file)
   if (problem) return Promise.reject(new Error(problem))
   const form = new FormData()

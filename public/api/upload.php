@@ -17,7 +17,9 @@ register_shutdown_function(function () use ($pending): void {
 require __DIR__ . '/lib/content.php';
 require __DIR__ . '/lib/images.php';
 
-const TARGETS = ['talent', 'service', 'logo'];
+const TARGETS = ['talent', 'service', 'event', 'logo'];
+/** Tabla de los destinos con una sola imagen por fila. */
+const SINGLE = ['service' => 'services', 'event' => 'events'];
 
 /** Archivos de files[] (o files), sin los campos vacíos. */
 function received_files(): array
@@ -65,13 +67,13 @@ function upload_images(string $startupWarning, ArrayObject $pending): never
 
     $target = $_POST['target'] ?? '';
     if (!in_array($target, TARGETS, true)) {
-        fail('target: debe ser talent, service o logo.', 422);
+        fail('target: debe ser talent, service, event o logo.', 422);
     }
     $id = 1;
-    $folder = $target === 'service' ? 'services' : 'logo';
+    $folder = SINGLE[$target] ?? 'logo';
     if ($target !== 'logo') {
         $id = valid_id($_POST['id'] ?? null);
-        $row = find_row($target === 'talent' ? 'talent' : 'services', $id);
+        $row = find_row(SINGLE[$target] ?? 'talent', $id);
         if ($target === 'talent') {
             if (!valid_codigo($row['codigo'])) {
                 fail('El código de este perfil no es válido para guardar fotos.', 422);
@@ -110,6 +112,7 @@ function upload_images(string $startupWarning, ArrayObject $pending): never
     match ($target) {
         'talent' => photo_list($id, 201),
         'service' => json_out(service_shape(find_row('services', $id)), 201),
+        'event' => json_out(['visible' => (bool) ($event = find_row('events', $id))['visible']] + $event, 201),
         'logo' => json_out(settings_read(), 201),
     };
 }
@@ -140,10 +143,10 @@ function add_photos(int $talentId, array $paths): void
     db()->commit();
 }
 
-/** Imagen de un servicio o logo: sustituye y borra la anterior. */
+/** Imagen de un servicio, evento o logo: sustituye y borra la anterior. */
 function replace_image(string $target, int $id, string $path): void
 {
-    [$table, $column] = $target === 'logo' ? ['settings', 'logo'] : ['services', 'imagen'];
+    [$table, $column] = $target === 'logo' ? ['settings', 'logo'] : [SINGLE[$target], 'imagen'];
     db()->beginTransaction();
     $old = run("SELECT $column FROM $table WHERE id = ? FOR UPDATE", [$id])->fetchColumn();
     update_row($table, $id, [$column => $path]);

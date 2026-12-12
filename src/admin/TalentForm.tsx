@@ -14,6 +14,9 @@ const initial = (t?: Talent) => ({
   categoria_id: t?.categoria_id?.toString() ?? '',
   ciudad: t?.ciudad ?? '',
   estatura: t?.estatura?.toString() ?? '',
+  provincia: t?.provincia ?? '',
+  idiomas: t?.idiomas ?? '',
+  medidas: t?.medidas ?? '',
   descripcion: t?.descripcion ?? '',
   tarifa: t?.tarifa ?? '',
   visible: t?.visible ?? true,
@@ -103,6 +106,9 @@ function Form({ talent, categories }: { talent?: Talent; categories: Category[] 
           value={values.estatura}
           onChange={set('estatura')}
         />
+        <TextField label="Provincia" value={values.provincia} onChange={set('provincia')} maxLength={40} />
+        <TextField label="Idiomas" hint="Separados por comas: Español, Inglés." value={values.idiomas} onChange={set('idiomas')} maxLength={120} />
+        <TextField label="Medidas o talla" value={values.medidas} onChange={set('medidas')} maxLength={80} />
         <TextField
           label="Tarifa"
           hint="Solo se ve en la web si activas las tarifas en Ajustes."

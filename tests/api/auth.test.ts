@@ -36,7 +36,7 @@ describe('esquema', () => {
   it('crea las tablas, una fila de ajustes y admite importarse dos veces', () => {
     const tables = api.sql('SHOW TABLES').map((row) => row[0])
     expect(tables.sort()).toEqual(
-      ['admins', 'categories', 'faqs', 'login_attempts', 'photos', 'services', 'settings', 'talent', 'talent_private'],
+      ['admins', 'categories', 'events', 'faqs', 'login_attempts', 'photos', 'services', 'settings', 'talent', 'talent_private'],
     )
     api.sql(readFileSync('database/schema.sql', 'utf8'))
     expect(api.sql('SELECT COUNT(*), MAX(mostrar_tarifas) FROM settings')).toEqual([['1', '0']])

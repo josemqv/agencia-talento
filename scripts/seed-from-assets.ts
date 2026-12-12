@@ -20,7 +20,9 @@ import { parseArgs } from 'node:util'
 import { inflateRawSync } from 'node:zlib'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-const COLUMNS = ['codigo', 'nombre', 'categoria', 'ciudad', 'estatura', 'descripcion', 'telefono', 'email']
+const COLUMNS = [
+  'codigo', 'nombre', 'categoria', 'ciudad', 'estatura', 'descripcion', 'telefono', 'email', 'provincia', 'idiomas', 'medidas',
+]
 
 /** Error de los datos de entrada: se muestra sin traza. */
 class SeedError extends Error {}
@@ -253,6 +255,9 @@ interface Profile {
   categoria: string
   ciudad: string
   estatura: number | null
+  provincia: string
+  idiomas: string
+  medidas: string
   descripcion: string
   telefono: string
   email: string
@@ -329,6 +334,9 @@ function readProfiles(input: string): Profile[] {
       categoria: text('categoria', 80),
       ciudad: text('ciudad', 80),
       estatura,
+      provincia: text('provincia', 40),
+      idiomas: text('idiomas', 120),
+      medidas: text('medidas', 80),
       descripcion: text('descripcion', 5000),
       telefono: text('telefono', 40),
       email,
@@ -527,6 +535,9 @@ function buildSql(profiles: Profile[], content: Content): string {
           categoria_id: category ? `(SELECT id FROM categories WHERE nombre = ${quote(category)})` : 'NULL',
           ciudad: quote(profile.ciudad),
           estatura: profile.estatura ?? 'NULL',
+          provincia: quote(profile.provincia),
+          idiomas: quote(profile.idiomas),
+          medidas: quote(profile.medidas),
           descripcion: quote(profile.descripcion),
           orden: i + 1,
         },

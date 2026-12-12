@@ -57,6 +57,8 @@ En el panel de Hostinger (hPanel), entra en tu sitio web:
 4. Abre la pestaña **Importar**, selecciona `schema.sql` y pulsa **Importar**
    (o **Continuar**).
 
+Si actualizas un sitio ya instalado, vuelve a importar `schema.sql`: añade las tablas y columnas nuevas sin borrar datos.
+
 Deben aparecer 9 tablas. Importar este archivo otra vez no borra nada.
 
 ### 4. Publicar por primera vez en GitHub

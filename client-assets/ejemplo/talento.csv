@@ -1,9 +1,9 @@
-﻿codigo;nombre;categoria;ciudad;estatura;descripcion;telefono;email
-EJ-001;Lucía Ejemplo;Edecanes;Bogotá;172;Perfil de ejemplo: persona ficticia para probar el catálogo de Edecanes.;000 000 0000;ej001@example.com
-EJ-002;Mateo Muestra;Protocolo;Medellín;183;Perfil de ejemplo: persona ficticia para probar el catálogo de Protocolo.;000 000 0000;ej002@example.com
-EJ-003;Sofía Demostración;Pasarela;Cali;176;Perfil de ejemplo: persona ficticia para probar el catálogo de Pasarela.;000 000 0000;ej003@example.com
-EJ-004;Andrés Ficticio;Activaciones;Bogotá;178;Perfil de ejemplo: persona ficticia para probar el catálogo de Activaciones.;000 000 0000;ej004@example.com
-EJ-005;Valentina Prueba;Edecanes;Barranquilla;169;Perfil de ejemplo: persona ficticia para probar el catálogo de Edecanes.;000 000 0000;ej005@example.com
-EJ-006;Camila Modelo;Pasarela;Medellín;180;Perfil de ejemplo: persona ficticia para probar el catálogo de Pasarela.;000 000 0000;ej006@example.com
-EJ-007;Julián Plantilla;Protocolo;Cartagena;181;Perfil de ejemplo: persona ficticia para probar el catálogo de Protocolo.;000 000 0000;ej007@example.com
-EJ-008;Daniela Boceto;Activaciones;Cali;165;Perfil de ejemplo: persona ficticia para probar el catálogo de Activaciones.;000 000 0000;ej008@example.com
+﻿codigo;nombre;categoria;ciudad;estatura;descripcion;telefono;email;provincia;idiomas;medidas
+EJ-001;Lucía Ejemplo;Edecanes;San José;172;Perfil de ejemplo: persona ficticia para probar el catálogo de Edecanes.;000 000 0000;ej001@example.com;San José;Español, Inglés;Talla S
+EJ-002;Mateo Muestra;Protocolo;Heredia;183;Perfil de ejemplo: persona ficticia para probar el catálogo de Protocolo.;000 000 0000;ej002@example.com;Heredia;Español;Talla M
+EJ-003;Sofía Demostración;Pasarela;Escazú;176;Perfil de ejemplo: persona ficticia para probar el catálogo de Pasarela.;000 000 0000;ej003@example.com;San José;Español, Inglés, Francés;Talla S
+EJ-004;Andrés Ficticio;Activaciones;Alajuela;178;Perfil de ejemplo: persona ficticia para probar el catálogo de Activaciones.;000 000 0000;ej004@example.com;Alajuela;Español;Talla L
+EJ-005;Valentina Prueba;Edecanes;Cartago;169;Perfil de ejemplo: persona ficticia para probar el catálogo de Edecanes.;000 000 0000;ej005@example.com;Cartago;Español, Inglés;Talla M
+EJ-006;Camila Modelo;Pasarela;Liberia;180;Perfil de ejemplo: persona ficticia para probar el catálogo de Pasarela.;000 000 0000;ej006@example.com;Guanacaste;Español, Inglés;Talla S
+EJ-007;Julián Plantilla;Protocolo;Puntarenas;181;Perfil de ejemplo: persona ficticia para probar el catálogo de Protocolo.;000 000 0000;ej007@example.com;Puntarenas;Español;Talla L
+EJ-008;Daniela Boceto;Activaciones;Limón;165;Perfil de ejemplo: persona ficticia para probar el catálogo de Activaciones.;000 000 0000;ej008@example.com;Limón;Español, Inglés;Talla M

@@ -37,6 +37,9 @@ CREATE TABLE IF NOT EXISTS talent (
   categoria_id INT UNSIGNED NULL,
   ciudad VARCHAR(80) NOT NULL DEFAULT '',
   estatura SMALLINT UNSIGNED NULL COMMENT 'centímetros',
+  provincia VARCHAR(40) NOT NULL DEFAULT '',
+  idiomas VARCHAR(120) NOT NULL DEFAULT '' COMMENT 'separados por comas',
+  medidas VARCHAR(80) NOT NULL DEFAULT '',
   descripcion TEXT NOT NULL DEFAULT (''),
   tarifa VARCHAR(80) NOT NULL DEFAULT '',
   visible TINYINT(1) NOT NULL DEFAULT 1,
@@ -48,6 +51,11 @@ CREATE TABLE IF NOT EXISTS talent (
   KEY ix_talent_visible (visible, orden),
   CONSTRAINT fk_talent_categoria FOREIGN KEY (categoria_id) REFERENCES categories (id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Instalaciones anteriores a estos campos.
+ALTER TABLE talent ADD COLUMN IF NOT EXISTS provincia VARCHAR(40) NOT NULL DEFAULT '' AFTER estatura;
+ALTER TABLE talent ADD COLUMN IF NOT EXISTS idiomas VARCHAR(120) NOT NULL DEFAULT '' COMMENT 'separados por comas' AFTER provincia;
+ALTER TABLE talent ADD COLUMN IF NOT EXISTS medidas VARCHAR(80) NOT NULL DEFAULT '' AFTER idiomas;
 
 -- Nunca se consulta en respuestas públicas.
 CREATE TABLE IF NOT EXISTS talent_private (
@@ -73,6 +81,15 @@ CREATE TABLE IF NOT EXISTS services (
   nombre VARCHAR(120) NOT NULL,
   descripcion TEXT NOT NULL DEFAULT (''),
   tarifa VARCHAR(80) NOT NULL DEFAULT '',
+  imagen VARCHAR(255) NULL COMMENT 'ruta relativa a uploads/',
+  visible TINYINT(1) NOT NULL DEFAULT 1,
+  orden INT NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Galería de trabajos realizados.
+CREATE TABLE IF NOT EXISTS events (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  nombre VARCHAR(120) NOT NULL,
   imagen VARCHAR(255) NULL COMMENT 'ruta relativa a uploads/',
   visible TINYINT(1) NOT NULL DEFAULT 1,
   orden INT NOT NULL DEFAULT 0

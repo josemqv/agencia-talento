@@ -61,8 +61,9 @@ function private_session_dir(): ?string
             return null;
         }
     }
-    // @: open_basedir puede impedir el acceso fuera de la raíz web.
-    return (@is_dir($dir) || @mkdir($dir, 0700)) && @is_writable($dir) ? $dir : null;
+    // @: open_basedir puede impedir el acceso fuera de la raíz web. El segundo
+    // is_dir cubre a otra petición que la haya creado entre medias.
+    return (@is_dir($dir) || @mkdir($dir, 0700) || @is_dir($dir)) && @is_writable($dir) ? $dir : null;
 }
 
 /** Token de la sesión; la crea si hace falta. */

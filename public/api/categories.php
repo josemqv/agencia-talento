@@ -25,7 +25,7 @@ function category_fields(bool $creating): array
 
 function duplicate_name(PDOException $e): never
 {
-    if (is_duplicate($e, 'nombre')) {
+    if (is_duplicate($e, 'uq_categories_nombre')) {
         fail('Ya existe una categoría con ese nombre.', 409);
     }
     throw $e;

@@ -175,10 +175,11 @@ function reorder(string $table): never
     json_out(['ok' => true]);
 }
 
-/** true si el error es una clave única repetida (opcionalmente, una en concreto). */
-function is_duplicate(PDOException $e, string $key = ''): bool
+/** true si el error es por repetir la clave única $key (nombre del índice). */
+function is_duplicate(PDOException $e, string $key): bool
 {
-    return ($e->errorInfo[1] ?? 0) === 1062 && str_contains($e->getMessage(), $key);
+    // Entre comillas: el valor repetido, que también va en el mensaje, no cuenta.
+    return ($e->errorInfo[1] ?? 0) === 1062 && str_ends_with($e->getMessage(), "'$key'");
 }
 
 /* Slugs (scripts/seed-from-assets.ts aplica la misma regla) */
@@ -214,7 +215,7 @@ function insert_with_slug(string $table, string $name, string $fallback, array $
             return insert_row($table, ['slug' => $slug] + $fields);
         } catch (PDOException $e) {
             // Otra petición tomó el mismo slug entre la consulta y la inserción.
-            if ($try >= 3 || !is_duplicate($e, 'slug')) {
+            if ($try >= 3 || !is_duplicate($e, "uq_{$table}_slug")) {
                 throw $e;
             }
         }
@@ -268,4 +269,29 @@ function settings_read(): array
     $settings['metricas'] = json_decode($settings['metricas'], true) ?: [];
     $settings['faqs'] = db()->query('SELECT id, pregunta, respuesta, orden FROM faqs ORDER BY orden, id')->fetchAll();
     return $settings;
+}
+
+/** El codigo nombra la carpeta de fotos: nada que permita salir de ella. */
+function valid_codigo(mixed $value): bool
+{
+    return is_string($value) && preg_match('/\A[A-Za-z0-9_-]{1,40}\z/', $value) === 1;
+}
+
+/** Fotos de cada talento, por `orden`: [talent_id => Photo[]]. */
+function photos_of(array $talentIds): array
+{
+    if (!$talentIds) {
+        return [];
+    }
+    $marks = implode(', ', array_fill(0, count($talentIds), '?'));
+    $rows = run(
+        "SELECT id, talent_id, archivo, principal, orden FROM photos WHERE talent_id IN ($marks) ORDER BY orden, id",
+        $talentIds
+    );
+    $photos = [];
+    foreach ($rows as $row) {
+        $row['principal'] = (bool) $row['principal'];
+        $photos[$row['talent_id']][] = $row;
+    }
+    return $photos;
 }

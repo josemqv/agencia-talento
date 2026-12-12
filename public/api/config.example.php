@@ -1,0 +1,15 @@
+<?php
+// Copia este archivo como config.php (misma carpeta) y completa los datos.
+// config.php no se sube a Git.
+return [
+    'db_host' => 'localhost',
+    'db_port' => 3306,
+    'db_name' => 'talento',
+    'db_user' => 'usuario',
+    'db_pass' => '',
+    // Llave para crear el primer administrador. Cámbiala por una frase larga y
+    // aleatoria: con este valor de ejemplo, o vacía, la instalación se rechaza.
+    'setup_key' => 'CAMBIA-ESTA-LLAVE',
+    // Opcional: carpeta de las fotos subidas. Por defecto, uploads/ junto a api/.
+    // 'uploads_dir' => __DIR__ . '/../uploads',
+];

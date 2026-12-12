@@ -26,9 +26,11 @@ export interface Contacto {
 
 export interface Talent {
   id: number
+  /** No se puede cambiar después de crear. */
   codigo: string
   slug: string
   nombre: string
+  /** Puede ser una categoría oculta, ausente de la lista pública de categorías. */
   categoria_id: number | null
   ciudad: string
   /** En centímetros. */
@@ -89,6 +91,8 @@ export interface Settings {
 
 export interface AuthState {
   authenticated: boolean
+  /** true si aún no hay ningún administrador: mostrar la pantalla de instalación. */
+  needs_setup: boolean
   csrf: string
 }
 

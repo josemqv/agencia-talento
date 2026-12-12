@@ -26,7 +26,8 @@ function body(): array
     if ($body === null) {
         $raw = trim((string) file_get_contents('php://input'));
         $body = $raw === '' ? [] : json_decode($raw, true);
-        if (!is_array($body)) {
+        // Solo objetos: un array JSON ([1,2]) también se decodifica como array de PHP.
+        if (!is_array($body) || ($raw !== '' && $raw[0] !== '{')) {
             fail('El cuerpo de la petición no es JSON válido.', 400);
         }
     }

@@ -10,7 +10,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "api": "node scripts/php.mjs -S localhost:8000 -t public scripts/dev-router.php",
+    "api": "node scripts/php.mjs -d display_startup_errors=0 -d display_errors=0 -S localhost:8000 -t public scripts/dev-router.php",
     "db": "node scripts/db.mjs"
   },
   "dependencies": {

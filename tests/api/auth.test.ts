@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { ADMIN, SETUP_KEY, startApi, type TestApi } from './setup'
 
@@ -46,9 +47,18 @@ describe('GET auth.php', () => {
   it('sin sesión devuelve authenticated false y un token CSRF', async () => {
     const response = await api.client().get('auth.php')
     expect(response.status).toBe(200)
-    expect(response.data).toEqual({ authenticated: false, csrf: expect.stringMatching(/^[0-9a-f]{64}$/) })
+    expect(response.data).toEqual({
+      authenticated: false,
+      needs_setup: true,
+      csrf: expect.stringMatching(/^[0-9a-f]{64}$/),
+    })
     expect(response.headers.get('content-type')).toContain('application/json')
     expect(response.headers.get('cache-control')).toContain('no-store')
+  })
+
+  it('needs_setup es false cuando ya hay un administrador', async () => {
+    api.createAdmin()
+    expect((await api.client().get('auth.php')).data.needs_setup).toBe(false)
   })
 
   it('la cookie es HttpOnly y SameSite=Lax, y Secure solo bajo HTTPS', async () => {
@@ -69,7 +79,7 @@ describe('setup', () => {
     const client = await visitor()
     const response = await client.post(SETUP, body)
     expect(response.status).toBe(201)
-    expect(response.data.authenticated).toBe(true)
+    expect(response.data).toMatchObject({ authenticated: true, needs_setup: false })
     expect(await authenticated(client)).toBe(true)
 
     const [[usuario, hash]] = api.sql('SELECT usuario, password_hash FROM admins') as [[string, string]]
@@ -148,7 +158,7 @@ describe('login', () => {
     const response = await client.post(LOGIN, ADMIN)
 
     expect(response.status).toBe(200)
-    expect(response.data).toEqual({ authenticated: true, csrf: expect.any(String) })
+    expect(response.data).toEqual({ authenticated: true, needs_setup: false, csrf: expect.any(String) })
     const setCookie = response.headers.get('set-cookie')!
     expect(setCookie).toMatch(/HttpOnly/i)
     expect(setCookie).toMatch(/SameSite=Lax/i)
@@ -250,7 +260,7 @@ describe('cambio de contraseña y salida', () => {
     const { client, cookie } = await api.login()
     const response = await client.post(LOGOUT)
     expect(response.status).toBe(200)
-    expect(response.data).toEqual({ authenticated: false, csrf: expect.any(String) })
+    expect(response.data).toEqual({ authenticated: false, needs_setup: false, csrf: expect.any(String) })
     expect(await authenticated(client)).toBe(false)
 
     const old = api.client()
@@ -265,13 +275,64 @@ describe('cambio de contraseña y salida', () => {
   })
 })
 
+describe('sesiones', () => {
+  beforeEach(() => api.createAdmin())
+
+  const sessionFile = (cookie: string) => join(api.sessionsDir, `sess_${cookie.split('=')[1]}`)
+
+  it('se guardan en la carpeta privada configurada', async () => {
+    const { cookie } = await api.login()
+    expect(existsSync(sessionFile(cookie))).toBe(true)
+  })
+
+  it('caducan a las 8 horas del acceso, aunque haya actividad', async () => {
+    const { client, cookie } = await api.login()
+    const age = (seconds: number) => {
+      const file = sessionFile(cookie)
+      const since = Math.floor(Date.now() / 1000) - seconds
+      const data = readFileSync(file, 'utf8')
+      expect(data).toMatch(/since\|i:\d+;/)
+      writeFileSync(file, data.replace(/since\|i:\d+;/, `since|i:${since};`))
+    }
+
+    age(8 * 3600 - 60)
+    expect(await authenticated(client)).toBe(true)
+    age(8 * 3600 + 60)
+    expect(await authenticated(client)).toBe(false)
+    expect((await client.post(LOGOUT)).status).toBe(401)
+  })
+
+  it('no crea la carpeta dentro de la raíz web y sigue funcionando', async () => {
+    const inside = resolve('public/api/sesiones-de-prueba')
+    const exposed = await startApi({ config: { session_dir: inside } })
+    try {
+      exposed.createAdmin()
+      const { client } = await exposed.login()
+      expect(await authenticated(client)).toBe(true)
+      expect(existsSync(inside)).toBe(false)
+      expect(readdirSync(exposed.sessionsDir.replace(/sessions$/, '')).some((f) => f.startsWith('sess_'))).toBe(true)
+    } finally {
+      await exposed.stop()
+    }
+  })
+})
+
+describe('configuración de PHP', () => {
+  it('api/.user.ini impide que un aviso de arranque preceda al JSON', () => {
+    const ini = readFileSync('public/api/.user.ini', 'utf8')
+    expect(ini).toMatch(/^display_startup_errors\s*=\s*0$/m)
+    expect(ini).toMatch(/^display_errors\s*=\s*0$/m)
+  })
+})
+
 describe('errores', () => {
   it('acción desconocida 404, método no admitido 405 y JSON inválido 400', async () => {
     const client = await visitor()
     expect((await client.post('auth.php?action=nada', {})).status).toBe(404)
     expect((await client.delete('auth.php')).status).toBe(405)
     expect((await client.get(LOGIN)).status).toBe(405)
-    for (const body of ['{no es json', '"texto"']) {
+    for (const body of ['{no es json', '"texto"', '[1,2]', '[]', '5', 'null']) {
+      api.sql('DELETE FROM login_attempts') // Cada petición cuenta como intento de acceso.
       const response = await client.request('POST', LOGIN, { body, headers: { 'Content-Type': 'application/json' } })
       expect(response.status).toBe(400)
       expect(response.data.error).toEqual(expect.any(String))
@@ -281,8 +342,7 @@ describe('errores', () => {
   it('un fallo de base de datos responde 500 sin detalles', async () => {
     const broken = await startApi({ config: { db_name: 'no_existe_secreta_test' } })
     try {
-      const client = await visitor(broken)
-      const response = await client.post(LOGIN, ADMIN)
+      const response = await broken.client().get('auth.php')
       expect(response.status).toBe(500)
       expect(response.data).toEqual({ error: 'Error interno del servidor.' })
       expect(response.text).not.toMatch(/SQLSTATE|no_existe|PDO|\.php/i)

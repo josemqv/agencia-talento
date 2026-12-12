@@ -41,7 +41,7 @@ export default defineConfig({
   build: { copyPublicDir: false },
   server: {
     // El servidor de Vite no debe entregar secretos (los primeros son los valores por defecto).
-    fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/config.php*', '**/.local/**'] },
+    fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/config.php*', '**/.local/**', '**/.talento-sessions/**'] },
     proxy: {
       '/api/': API,
       '/uploads/': API,

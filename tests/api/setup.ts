@@ -158,6 +158,8 @@ export interface TestApi {
   baseUrl: string
   /** Carpeta `uploads` que usa este servidor (temporal). */
   uploadsDir: string
+  /** Carpeta de sesiones de este servidor (temporal). */
+  sessionsDir: string
   /** Recrea la base desde schema.sql y vacía uploads. */
   reset(): void
   /** SQL sobre la base de pruebas. */
@@ -218,6 +220,7 @@ export async function startApi(options: StartOptions = {}): Promise<TestApi> {
 
   const dir = mkdtempSync(join(tmpdir(), 'talento-api-'))
   const uploadsDir = join(dir, 'uploads')
+  const sessionsDir = join(dir, 'sessions')
   const configFile = join(dir, 'config.php')
   const config: Record<string, string | number> = {
     db_host: DB.host,
@@ -227,6 +230,7 @@ export async function startApi(options: StartOptions = {}): Promise<TestApi> {
     db_pass: DB.pass,
     setup_key: SETUP_KEY,
     uploads_dir: uploadsDir,
+    session_dir: sessionsDir,
     ...options.config,
   }
   const entries = Object.entries(config).map(
@@ -262,6 +266,7 @@ export async function startApi(options: StartOptions = {}): Promise<TestApi> {
   const api: TestApi = {
     baseUrl,
     uploadsDir,
+    sessionsDir,
     reset,
     sql: (query) => mariadb(query),
     client: () => new Client(baseUrl),

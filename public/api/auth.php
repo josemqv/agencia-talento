@@ -8,7 +8,16 @@ const EXAMPLE_SETUP_KEY = 'CAMBIA-ESTA-LLAVE';
 
 function state(bool $authenticated, int $status = 200): never
 {
-    json_out(['authenticated' => $authenticated, 'csrf' => csrf_token()], $status);
+    json_out([
+        'authenticated' => $authenticated,
+        'needs_setup' => !has_admin(),
+        'csrf' => csrf_token(),
+    ], $status);
+}
+
+function has_admin(): bool
+{
+    return db()->query('SELECT COUNT(*) FROM admins')->fetchColumn() > 0;
 }
 
 function field(string $name): string
@@ -30,7 +39,7 @@ function new_password(): string
 function setup(): never
 {
     require_csrf();
-    if (db()->query('SELECT COUNT(*) FROM admins')->fetchColumn() > 0) {
+    if (has_admin()) {
         fail('La instalación ya se completó.', 403);
     }
     count_attempt();

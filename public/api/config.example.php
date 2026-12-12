@@ -12,4 +12,7 @@ return [
     'setup_key' => 'CAMBIA-ESTA-LLAVE',
     // Opcional: carpeta de las fotos subidas. Por defecto, uploads/ junto a api/.
     // 'uploads_dir' => __DIR__ . '/../uploads',
+    // Opcional: carpeta de sesiones, fuera de la raíz web. Por defecto,
+    // .talento-sessions junto a ella (si no se puede escribir, la de PHP).
+    // 'session_dir' => '/home/usuario/.talento-sessions',
 ];

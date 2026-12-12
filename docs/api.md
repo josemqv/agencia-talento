@@ -12,12 +12,14 @@ Base: `/api/`. Tipos de respuesta: `src/lib/types.ts`. Esquema: `database/schema
 - Sesión: cookie `talento_sid` (`HttpOnly`, `SameSite=Lax`, `Secure` bajo HTTPS), mismo origen.
 - CSRF: todo `POST`, `PUT` y `DELETE` envía `X-CSRF-Token` con el último `csrf` recibido de `auth.php`. El token cambia al instalar, entrar, salir y cambiar la contraseña.
 - Escrituras de administración: sin sesión 401; con sesión y token ausente o inválido 403.
-- El panel trata 401 como sesión caducada. Los errores de datos nunca usan 401.
+- Los errores de datos nunca usan 401. Un 401 significa sesión caducada, salvo en `action=login`, donde son credenciales erróneas.
+- Tras un 401 de sesión caducada, el panel pide `GET auth.php` (token CSRF nuevo) antes de mostrar el acceso y enviar `action=login`.
+- Sesión de administrador: máximo 8 horas desde el acceso, haya o no actividad.
 
 | Estado | Significado |
 |---|---|
 | 200 / 201 | Correcto / creado |
-| 400 | El cuerpo no es un objeto JSON |
+| 400 | El cuerpo no es un objeto JSON (`[1,2]`, `5` o `"x"` también) |
 | 401 | Sin sesión (o credenciales erróneas en el acceso) |
 | 403 | CSRF inválido o instalación no permitida |
 | 404 | Recurso o `action` inexistente; `id` ausente o no numérico |
@@ -50,27 +52,33 @@ Minúsculas, sin tildes ni `ñ` (`n`), separados por `-`. Repetidos: `-2`, `-3`.
 ## auth.php
 
 ### `GET auth.php`
-200 `{"authenticated": false, "csrf": "<64 hex>"}`. Crea la sesión si no existe.
+200 `{"authenticated": false, "needs_setup": false, "csrf": "<64 hex>"}`. Crea la sesión si no existe. `needs_setup` es `true` mientras no haya ningún administrador. Todas las respuestas correctas de `auth.php` tienen esta forma.
+
+### Primera instalación
+1. `GET auth.php`: devuelve la cookie de sesión, `csrf` y `needs_setup: true`.
+2. El panel muestra la pantalla de instalación (llave, usuario, contraseña).
+3. `POST auth.php?action=setup` con esa cookie y `X-CSRF-Token: <csrf>`. Sin el paso 1 responde 403.
+4. 201: sesión iniciada; usar el `csrf` nuevo.
 
 ### `POST auth.php?action=setup`
 Cuerpo `{"setup_key": "...", "usuario": "...", "password": "..."}`. Solo CSRF.
-- 201 `{"authenticated": true, "csrf"}` (queda con la sesión iniciada).
+- 201 `{"authenticated": true, "needs_setup": false, "csrf"}` (queda con la sesión iniciada).
 - 403 si ya hay un administrador, o `setup_key` es errónea, o la de `config.php` está vacía o es la del ejemplo.
 - 422 `usuario` fuera de 3–60 caracteres o `password` fuera de 10–72.
 - 429 tras 5 llaves erróneas.
 
 ### `POST auth.php?action=login`
 Cuerpo `{"usuario": "...", "password": "..."}`. Solo CSRF.
-- 200 `{"authenticated": true, "csrf"}` con identificador de sesión nuevo.
+- 200 `{"authenticated": true, "needs_setup": false, "csrf"}` con identificador de sesión nuevo.
 - 401 usuario o contraseña incorrectos.
 - 429 en el sexto intento fallido por IP en 15 minutos, aunque la contraseña sea correcta. Un acceso correcto reinicia la cuenta.
 
 ### `POST auth.php?action=logout`
-Sin cuerpo. Sesión + CSRF. 200 `{"authenticated": false, "csrf"}`.
+Sin cuerpo. Sesión + CSRF. 200 `{"authenticated": false, "needs_setup": false, "csrf"}`.
 
 ### `POST auth.php?action=password`
 Cuerpo `{"current": "...", "password": "..."}`. Sesión + CSRF.
-- 200 `{"authenticated": true, "csrf"}`; las demás sesiones dejan de valer.
+- 200 `{"authenticated": true, "needs_setup": false, "csrf"}`; las demás sesiones dejan de valer.
 - 422 contraseña actual errónea o nueva fuera de 10–72.
 - 429 tras 5 contraseñas actuales erróneas (comparte la cuenta con el acceso).
 
@@ -96,7 +104,7 @@ Cuerpo `{"current": "...", "password": "..."}`. Sesión + CSRF.
 | `DELETE ?id=` | | 200 `{"ok":true}` (borra también su imagen); 404 |
 | `PUT ?action=reorder` | `{"ids"}` | 200 `{"ok":true}` |
 
-`nombre` obligatorio, máx. 120; `descripcion` máx. 5000; `tarifa` texto libre, máx. 80. La imagen se sube por `upload.php`.
+`nombre` obligatorio, máx. 120; `descripcion` máx. 5000; `tarifa` texto libre, máx. 80. La imagen se sube por `upload.php`: un `imagen` de texto en el cuerpo (p. ej. el recibido antes) se ignora, nunca da 422; solo `null` tiene efecto.
 
 ## settings.php
 
@@ -118,13 +126,14 @@ Sesión + CSRF. Parcial: cualquier subconjunto de `Settings`. 200 `Settings` act
 | `mostrar_tarifas` | booleano |
 | `metricas` | lista (máx. 12) de `{"etiqueta" (1–60), "valor" (1–20)}`; sustituye la anterior |
 | `faqs` | lista (máx. 50) de `{"pregunta" (1–255), "respuesta" (1–5000)}`; sustituye todas, `orden` = posición, los `id` cambian |
-| `logo` | solo `null` (quita y borra el archivo); se sube por `upload.php` |
+| `logo` | `null` quita y borra el archivo; un texto (p. ej. el recibido antes) se ignora, nunca da 422; se sube por `upload.php` |
 
 ## talent.php
 
 ### `GET`
 - `GET talent.php` → 200 `Talent[]` visibles, con `fotos` y sin `contacto`.
-- `?categoria=<slug de categoría>` filtra; slug desconocido → `[]`.
+- `?categoria=<slug de categoría>` filtra; slug desconocido o de una categoría oculta → `[]`.
+- El `categoria_id` de un talento puede apuntar a una categoría oculta, que no aparece en la lista pública de categorías: la web debe tolerarlo.
 - `?slug=<slug>` → 200 `Talent` (un objeto); 404 si no existe o está oculto.
 - `?admin=1` (sesión) → todos, con `contacto` (`{"telefono":"","email":""}` si no hay). Admite `categoria` y `slug`.
 
@@ -136,12 +145,12 @@ La respuesta pública **no contiene** las claves `contacto`, `telefono` ni `emai
 |---|---|---|
 | `POST` | `TalentInput` (`codigo` y `nombre` obligatorios) | 201 `Talent` |
 | `PUT ?id=` | `TalentInput` parcial | 200 `Talent`; 404 |
-| `DELETE ?id=` | | 200 `{"ok":true}`; borra fotos en base y disco; 404 |
+| `DELETE ?id=` | | 200 `{"ok":true}`; borra en disco los archivos de `photos.archivo` de ese talento y sus filas; 404 |
 | `PUT ?action=reorder` | `{"ids"}` | 200 `{"ok":true}` |
 
 ```ts
 TalentInput = {
-  codigo: string            // ^[A-Za-z0-9_-]{1,40}$ (nombra la carpeta de fotos); 409 si se repite
+  codigo: string            // ^[A-Za-z0-9_-]{1,40}$ (nombra la carpeta de fotos); 409 si se repite; inmutable
   nombre: string            // 1–120
   categoria_id?: number | null  // 422 si no existe
   ciudad?: string           // máx. 80
@@ -152,6 +161,10 @@ TalentInput = {
   contacto?: { telefono?: string /* máx. 40 */, email?: string /* vacío o válido, máx. 190 */ }
 }
 ```
+
+`codigo` es inmutable: en `PUT` se puede omitir o repetir igual; un valor distinto responde 422.
+
+`contacto` en `PUT` se combina con lo guardado: una clave omitida se conserva y `""` la borra (`{"contacto": {"email": ""}}` borra el correo y deja el teléfono).
 
 ## upload.php
 
@@ -166,9 +179,11 @@ Campos: `target` = `talent` | `service` | `logo`; `id` (talento o servicio; no s
 | `service` | `Service` actualizado (la imagen anterior se borra) |
 | `logo` | `Settings` actualizado (el logo anterior se borra) |
 
-Errores: 404 `id` inexistente; 413 archivo de más de 8 MB o cuerpo mayor que `post_max_size`; 415 no es JPEG/PNG/WebP; 422 `target` inválido o sin archivos. Si un archivo falla no se guarda ninguno.
+Errores: 404 `id` inexistente; 413 archivo de más de 8 MB, `UPLOAD_ERR_INI_SIZE`, `UPLOAD_ERR_FORM_SIZE` o cuerpo mayor que `post_max_size`; 415 no es JPEG/PNG/WebP; 422 `target` inválido o sin archivos. Si un archivo falla no se guarda ninguno.
 
 Cuando el cuerpo supera `post_max_size`, PHP deja `$_POST` y `$_FILES` vacíos: comprobar `CONTENT_LENGTH` antes de validar campos.
+
+PHP avisa de ese exceso antes de ejecutar el código; para que el aviso no preceda al JSON se requiere `display_startup_errors=0` (y `display_errors=0`). En el hosting lo fija `public/api/.user.ini` (CGI/LiteSpeed; con `mod_php` hay que ponerlo en `php.ini`); `npm run api` y las pruebas lo pasan con `-d`.
 
 ### Orden, principal y borrado
 La primera foto de un talento queda como principal.

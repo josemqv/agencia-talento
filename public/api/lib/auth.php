@@ -25,6 +25,12 @@ function session_boot(): void
     ini_set('session.use_only_cookies', '1');
     ini_set('session.gc_maxlifetime', (string) SESSION_TTL);
     session_cache_limiter('');
+    if ($dir = private_session_dir()) {
+        session_save_path($dir);
+        // Algunos sistemas solo limpian la carpeta por defecto.
+        ini_set('session.gc_probability', '1');
+        ini_set('session.gc_divisor', '100');
+    }
     session_name(SESSION_COOKIE);
     session_set_cookie_params([
         'lifetime' => 0,
@@ -34,6 +40,29 @@ function session_boot(): void
         'samesite' => 'Lax',
     ]);
     session_start();
+}
+
+/**
+ * Carpeta de sesiones fuera de la raíz web (por defecto, junto a ella), para que
+ * no se compartan con otros sitios del hosting. null si no se puede usar: en ese
+ * caso vale la de PHP.
+ */
+function private_session_dir(): ?string
+{
+    $dir = config()['session_dir'] ?? dirname(__DIR__, 3) . '/.talento-sessions';
+    $parent = @realpath(dirname($dir));
+    if ($parent === false) {
+        return null;
+    }
+    $normalize = fn (string $path) => strtolower(rtrim(str_replace('\\', '/', $path), '/')) . '/';
+    $target = $normalize($parent . '/' . basename($dir));
+    foreach ([$_SERVER['DOCUMENT_ROOT'] ?? '', dirname(__DIR__, 2)] as $root) {
+        if ($root !== '' && ($real = realpath($root)) !== false && str_starts_with($target, $normalize($real))) {
+            return null;
+        }
+    }
+    // @: open_basedir puede impedir el acceso fuera de la raíz web.
+    return (@is_dir($dir) || @mkdir($dir, 0700)) && @is_writable($dir) ? $dir : null;
 }
 
 /** Token de la sesión; la crea si hace falta. */
@@ -63,7 +92,11 @@ function is_admin(): bool
         return false;
     }
     session_boot();
-    if (!isset($_SESSION['admin_id'], $_SESSION['admin_key'])) {
+    if (!isset($_SESSION['admin_id'], $_SESSION['admin_key'], $_SESSION['since'])) {
+        return false;
+    }
+    // Duración máxima desde el acceso, haya o no actividad.
+    if (time() - $_SESSION['since'] > SESSION_TTL) {
         return false;
     }
     // La sesión deja de valer si el administrador se borra o cambia su contraseña.
@@ -89,7 +122,7 @@ function start_admin_session(int $id, string $passwordHash): void
 {
     session_boot();
     session_regenerate_id(true);
-    $_SESSION = ['admin_id' => $id, 'admin_key' => hash('sha256', $passwordHash)];
+    $_SESSION = ['admin_id' => $id, 'admin_key' => hash('sha256', $passwordHash), 'since' => time()];
 }
 
 /** Cierra la sesión y deja una anónima nueva. */

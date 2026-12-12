@@ -1,0 +1,33 @@
+import { useCallback, useEffect, useState } from 'react'
+import { ApiFailure, apiGet } from './api'
+
+interface State<T> {
+  path: string
+  data: T | null
+  error: ApiFailure | null
+}
+
+/** Lee un recurso de la API y permite reintentar. */
+export function useResource<T>(path: string) {
+  const [state, setState] = useState<State<T>>({ path, data: null, error: null })
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    setState((previous) => ({ path, data: previous.path === path ? previous.data : null, error: null }))
+    apiGet<T>(path).then(
+      (data) => active && setState({ path, data, error: null }),
+      (error: ApiFailure) => active && setState({ path, data: null, error }),
+    )
+    return () => {
+      active = false
+    }
+  }, [path, attempt])
+
+  const reload = useCallback(() => setAttempt((n) => n + 1), [])
+  const current = state.path === path
+  const data = current ? state.data : null
+  const error = current ? state.error : null
+
+  return { data, error, loading: data === null && error === null, reload }
+}

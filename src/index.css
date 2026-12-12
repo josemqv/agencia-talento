@@ -1,1 +1,141 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/archivo/wdth.css';
+
+/*
+  La paleta sale del estudio fotográfico: papel de ficha de casting, ciclorama
+  azul cobalto y gris de fondo. Una sola familia (Archivo): ancha para nombres y
+  titulares, normal para leer.
+*/
+@theme {
+  --font-sans: 'Archivo Variable', system-ui, sans-serif;
+  --color-cobalto: #2433c4;
+  --color-noche: #0e1350;
+  --color-fondo: #eceef4;
+  --color-grafito: #50546a;
+  --color-borde: #7d829b;
+  --color-whats: #0d6e3f;
+  --color-rojo: #b42318;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 1rem;
+  }
+  body {
+    background: #fff;
+    color: #000;
+    font-family: var(--font-sans);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary {
+    touch-action: manipulation;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-cobalto);
+    outline-offset: 3px;
+  }
+  .sobre-oscuro :focus-visible {
+    outline-color: #fff;
+  }
+  [tabindex='-1']:focus {
+    outline: none;
+  }
+}
+
+@layer components {
+  .titular {
+    font-stretch: 125%;
+    font-weight: 760;
+    line-height: 1.04;
+    letter-spacing: -0.012em;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  .nombre {
+    font-stretch: 118%;
+    font-weight: 700;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+  .btn {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: 2px solid transparent;
+    border-radius: 999px;
+    padding: 0.5rem 1.25rem;
+    font-weight: 650;
+    line-height: 1.2;
+    text-align: center;
+    transition: background-color 0.15s, color 0.15s;
+  }
+  .btn:disabled,
+  .btn[aria-disabled='true'] {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+  .btn-cobalto {
+    background: var(--color-cobalto);
+    color: #fff;
+  }
+  .btn-cobalto:hover {
+    background: var(--color-noche);
+  }
+  .btn-whats {
+    background: var(--color-whats);
+    color: #fff;
+  }
+  .btn-whats:hover {
+    background: #09522f;
+  }
+  .btn-linea {
+    border-color: currentColor;
+  }
+  .btn-linea:hover {
+    background: rgb(36 51 196 / 0.1);
+  }
+  .btn-blanco {
+    background: #fff;
+    color: var(--color-noche);
+  }
+  .btn-blanco:hover {
+    background: var(--color-fondo);
+  }
+  .btn-peligro {
+    background: var(--color-rojo);
+    color: #fff;
+  }
+  .enlace {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
+  }
+  .enlace:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

@@ -18,7 +18,7 @@ describe('copia de public/ a dist/', () => {
     'api/.gitkeep',
   ])('excluye %s', (path) => expect(isExcluded(path)).toBe(true))
 
-  it.each(['api/config.example.php', 'api/.user.ini', '.htaccess', 'modelo.php', 'api/lib/db.php'])(
+  it.each(['api/config.example.php', 'api/.user.ini', '.htaccess', '.gitignore', 'modelo.php', 'api/lib/db.php'])(
     'incluye %s',
     (path) => expect(isExcluded(path)).toBe(false),
   )

@@ -17,6 +17,7 @@ export default function Setup({ onDone }: { onDone: () => void }) {
 
   async function submit(event: FormEvent) {
     event.preventDefault()
+    if (busy) return
     if (values.password !== values.repeat) return setError(MISMATCH)
     setError('')
     setBusy(true)
@@ -45,7 +46,7 @@ export default function Setup({ onDone }: { onDone: () => void }) {
         <TextField label="Contraseña" hint={PASSWORD_HINT} {...PASSWORD_RULES} {...bind('password')} />
         <TextField label="Repite la contraseña" {...PASSWORD_RULES} {...bind('repeat')} />
         <ErrorMessage>{error}</ErrorMessage>
-        <button type="submit" className="btn btn-cobalto" disabled={busy}>
+        <button type="submit" className="btn btn-cobalto" aria-disabled={busy}>
           Crear administrador
         </button>
       </form>

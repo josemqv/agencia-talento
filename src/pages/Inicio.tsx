@@ -122,7 +122,7 @@ export default function Inicio() {
         )}
 
         {settings.faqs.length > 0 && (
-          <section id="preguntas" aria-labelledby="preguntas-titulo">
+          <section id="preguntas" tabIndex={-1} aria-labelledby="preguntas-titulo">
             <h2 id="preguntas-titulo" className={`${SECTION_TITLE} mb-6`}>
               Preguntas frecuentes
             </h2>

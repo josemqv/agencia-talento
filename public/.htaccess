@@ -8,6 +8,12 @@ DirectoryIndex index.html
     Require all denied
 </FilesMatch>
 
+# También sin mod_rewrite (mod_alias): el historial de git que crea el hosting, el
+# código interno de la API y cualquier PHP que acabara entre las fotos.
+RedirectMatch 404 "(?i)/\.git(/|$)"
+RedirectMatch 404 "(?i)^/api/+lib(/|$)"
+RedirectMatch 403 "(?i)^/uploads/.*\.(php[0-9]?|phtml|phar)(/|$)"
+
 <IfModule mod_rewrite.c>
     RewriteEngine On
 

@@ -18,6 +18,7 @@ export default function Password() {
 
   async function submit(event: FormEvent) {
     event.preventDefault()
+    if (busy) return
     setSaved('')
     if (values.password !== values.repeat) return setError(MISMATCH)
     setError('')
@@ -41,7 +42,7 @@ export default function Password() {
         <TextField label="Repite la contraseña nueva" {...PASSWORD_RULES} {...bind('repeat')} />
         <ErrorMessage>{error}</ErrorMessage>
         <Success>{saved}</Success>
-        <button type="submit" className="btn btn-cobalto" disabled={busy}>
+        <button type="submit" className="btn btn-cobalto" aria-disabled={busy}>
           Cambiar contraseña
         </button>
       </form>

@@ -67,6 +67,7 @@ function ServiceForm({ service, notice, onSaved, onClose, onDirty }: FormProps) 
   }
 
   async function run(action: () => Promise<void>) {
+    if (busy) return
     setError('')
     setSaved('')
     setBusy(true)
@@ -112,7 +113,7 @@ function ServiceForm({ service, notice, onSaved, onClose, onDirty }: FormProps) 
         />
         <Checkbox label="Visible en la web" checked={values.visible} onChange={set('visible')} />
         <div className="flex flex-wrap gap-3">
-          <button type="submit" className="btn btn-cobalto" disabled={busy}>
+          <button type="submit" className="btn btn-cobalto" aria-disabled={busy}>
             {service ? 'Guardar cambios' : 'Crear servicio'}
           </button>
           <button type="button" className="btn btn-linea" onClick={onClose}>
@@ -133,7 +134,12 @@ function ServiceForm({ service, notice, onSaved, onClose, onDirty }: FormProps) 
             onFiles={([file]) => run(async () => applyImage(await uploadImage<Service>('service', file, service.id)))}
           />
           {image && (
-            <button type="button" className={`${SMALL} text-rojo underline`} onClick={() => setRemoving(true)}>
+            <button
+              type="button"
+              className={`${SMALL} text-rojo underline`}
+              aria-disabled={busy}
+              onClick={() => !busy && setRemoving(true)}
+            >
               Quitar imagen
             </button>
           )}

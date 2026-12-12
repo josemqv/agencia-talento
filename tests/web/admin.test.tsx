@@ -200,7 +200,7 @@ describe('formulario de perfil', () => {
     await u.click(screen.getByRole('button', { name: 'Crear perfil' }))
 
     expect(await screen.findByRole('heading', { name: 'Fotos' })).toBeInTheDocument()
-    expect(screen.getByText(/perfil creado/i)).toBeInTheDocument()
+    expect(await screen.findByText(/perfil creado/i)).toBeInTheDocument()
     expect(api.find('POST', 'talent.php')[0].body).toEqual({
       codigo: 'ED-9',
       nombre: 'Rosa Gil',

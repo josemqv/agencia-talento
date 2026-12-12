@@ -38,10 +38,15 @@ export default function SiteLayout() {
     main.current?.focus({ preventScroll: true })
   }, [pathname])
 
-  // Los anclajes (#contacto, #preguntas) existen cuando llegan los datos.
+  // Los anclajes (#contacto, #preguntas) existen cuando llegan los datos. El foco
+  // va con la vista: si no, el siguiente Tab volvería al menú.
+  const failed = error !== null
   useEffect(() => {
-    if (hash && loaded) document.getElementById(hash.slice(1))?.scrollIntoView?.()
-  }, [hash, key, loaded])
+    if (!hash || !(loaded || failed)) return
+    const target = document.getElementById(hash.slice(1))
+    target?.scrollIntoView?.()
+    target?.focus({ preventScroll: true })
+  }, [hash, key, loaded, failed])
 
   const agency = settings?.nombre_agencia || DEFAULT_NAME
 
@@ -78,7 +83,7 @@ export default function SiteLayout() {
           <Outlet />
         </main>
 
-        <footer id="contacto" className="sobre-oscuro mt-20 bg-noche text-white">
+        <footer id="contacto" tabIndex={-1} className="sobre-oscuro mt-20 bg-noche text-white">
           <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-8 md:grid-cols-2">
             <div>
               <h2 className="titular text-3xl sm:text-4xl">Contacto</h2>

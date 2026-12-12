@@ -1,0 +1,4 @@
+# Llega a la rama deploy (la que descarga Hostinger): las fotos y las contraseñas
+# del hosting quedan protegidas incluso ante un `git clean -fd`.
+/uploads/
+/api/config.php

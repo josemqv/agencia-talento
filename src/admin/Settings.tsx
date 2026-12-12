@@ -34,6 +34,14 @@ function move<T>(rows: T[], index: number, delta: number): T[] {
   return next
 }
 
+/** Al quitar una fila, el foco pasa al "Quitar" de la vecina o, sin filas, a "Añadir". */
+function removeRow<T extends { key: number }>(rows: T[], index: number, prefix: string, focusNext: (id: string) => void) {
+  const rest = rows.filter((_, i) => i !== index)
+  const neighbour = rest[Math.min(index, rest.length - 1)]
+  focusNext(neighbour ? `quitar-${prefix}-${neighbour.key}` : `anadir-${prefix}`)
+  return rest
+}
+
 function Form({ settings }: { settings: SiteSettings }) {
   const [values, setValues] = useState(settings)
   const [metrics, setMetrics] = useState(() => settings.metricas.map((m) => keyed(m)))
@@ -68,6 +76,7 @@ function Form({ settings }: { settings: SiteSettings }) {
 
   // El logo se guarda al momento; solo se actualiza el logo, no el resto del formulario.
   async function changeLogo(action: () => Promise<SiteSettings>) {
+    if (busy) return
     setLogoError('')
     setBusy(true)
     try {
@@ -80,6 +89,7 @@ function Form({ settings }: { settings: SiteSettings }) {
 
   async function submit(event: FormEvent) {
     event.preventDefault()
+    if (busy) return
     setError('')
     setSaved('')
     setBusy(true)
@@ -109,7 +119,12 @@ function Form({ settings }: { settings: SiteSettings }) {
           onFiles={([file]) => changeLogo(() => uploadImage<SiteSettings>('logo', file))}
         />
         {logo && (
-          <button type="button" className={`${SMALL} text-rojo underline`} onClick={() => setRemovingLogo(true)}>
+          <button
+            type="button"
+            className={`${SMALL} text-rojo underline`}
+            aria-disabled={busy}
+            onClick={() => !busy && setRemovingLogo(true)}
+          >
             Quitar logo
           </button>
         )}
@@ -171,10 +186,11 @@ function Form({ settings }: { settings: SiteSettings }) {
                 </div>
                 <MoveButtons name={`la cifra ${i + 1}`} index={i} total={metrics.length} onMove={(d) => setMetrics(move(metrics, i, d))} />
                 <button
+                  id={`quitar-cifra-${metric.key}`}
                   type="button"
                   className={`${SMALL} text-rojo underline`}
                   aria-label={`Quitar la cifra ${i + 1}`}
-                  onClick={() => setMetrics(metrics.filter((m) => m.key !== metric.key))}
+                  onClick={() => setMetrics(removeRow(metrics, i, 'cifra', focusNext))}
                 >
                   Quitar
                 </button>
@@ -183,10 +199,11 @@ function Form({ settings }: { settings: SiteSettings }) {
           })}
           <div>
             <button
+              id="anadir-cifra"
               type="button"
               className="btn btn-linea"
-              disabled={metrics.length >= 12}
-              onClick={() => setMetrics([...metrics, keyed({ etiqueta: '', valor: '' })])}
+              aria-disabled={metrics.length >= 12}
+              onClick={() => metrics.length < 12 && setMetrics([...metrics, keyed({ etiqueta: '', valor: '' })])}
             >
               Añadir cifra
             </button>
@@ -207,10 +224,11 @@ function Form({ settings }: { settings: SiteSettings }) {
                 <div className="flex gap-3">
                   <MoveButtons name={`la pregunta ${i + 1}`} index={i} total={faqs.length} onMove={(d) => setFaqs(move(faqs, i, d))} />
                   <button
+                    id={`quitar-pregunta-${faq.key}`}
                     type="button"
                     className={`${SMALL} text-rojo underline`}
                     aria-label={`Quitar la pregunta ${i + 1}`}
-                    onClick={() => setFaqs(faqs.filter((f) => f.key !== faq.key))}
+                    onClick={() => setFaqs(removeRow(faqs, i, 'pregunta', focusNext))}
                   >
                     Quitar
                   </button>
@@ -220,10 +238,11 @@ function Form({ settings }: { settings: SiteSettings }) {
           })}
           <div>
             <button
+              id="anadir-pregunta"
               type="button"
               className="btn btn-linea"
-              disabled={faqs.length >= 50}
-              onClick={() => setFaqs([...faqs, keyed({ pregunta: '', respuesta: '' })])}
+              aria-disabled={faqs.length >= 50}
+              onClick={() => faqs.length < 50 && setFaqs([...faqs, keyed({ pregunta: '', respuesta: '' })])}
             >
               Añadir pregunta
             </button>
@@ -246,7 +265,7 @@ function Form({ settings }: { settings: SiteSettings }) {
         <ErrorMessage>{error}</ErrorMessage>
         <Success>{saved}</Success>
         <div>
-          <button type="submit" className="btn btn-cobalto w-full sm:w-auto" disabled={busy}>
+          <button type="submit" className="btn btn-cobalto w-full sm:w-auto" aria-disabled={busy}>
             Guardar cambios
           </button>
         </div>

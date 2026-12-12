@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { ErrorState, Loading } from '../components/States'
 import { apiGet, setSessionExpiredHandler } from '../lib/api'
@@ -12,6 +12,7 @@ import Settings from './Settings'
 import Setup from './Setup'
 import TalentForm from './TalentForm'
 import TalentList from './TalentList'
+import { focusById, PAGE_TITLE_ID } from './ui'
 
 /** `expired`: había sesión y caducó; el panel se conserva oculto debajo del acceso. */
 type Status = 'loading' | 'setup' | 'login' | 'in' | 'expired'
@@ -39,6 +40,19 @@ export default function AdminApp() {
     return () => setSessionExpiredHandler(null)
   }, [])
 
+  // Al volver a entrar, el foco regresa adonde estaba en el panel o, si eso ya no
+  // existe, al título. Se anota con cada foco: al ocultarlo se pierde.
+  const lastFocus = useRef<Element | null>(null)
+  const wasExpired = useRef(false)
+  useEffect(() => {
+    if (status === 'expired') wasExpired.current = true
+    if (status !== 'in' || !wasExpired.current) return
+    wasExpired.current = false
+    const target = lastFocus.current
+    if (target?.isConnected) (target as HTMLElement).focus()
+    else focusById(PAGE_TITLE_ID)
+  }, [status])
+
   // El panel no debe aparecer en buscadores.
   useEffect(() => {
     const meta = document.createElement('meta')
@@ -62,7 +76,7 @@ export default function AdminApp() {
 
   return (
     <>
-      <div hidden={status !== 'in'}>
+      <div hidden={status !== 'in'} onFocus={(event) => (lastFocus.current = event.target)}>
         <Routes>
           <Route element={<Layout onLogout={() => setStatus('login')} />}>
             <Route index element={<TalentList />} />

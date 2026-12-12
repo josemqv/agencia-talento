@@ -11,7 +11,7 @@ En esta guía, sustituye `tudominio.com` por tu dominio.
 
 ## Qué necesitas
 
-- Un plan de Hostinger con PHP 8.1 o superior, bases de datos MySQL y la función GIT.
+- Un plan de Hostinger con PHP 8.2 o superior, bases de datos MySQL y la función GIT.
 - Un dominio. La web debe ir en la raíz del dominio o subdominio
   (`tudominio.com`), **no** en una carpeta (`tudominio.com/web`).
 - Una cuenta de GitHub con este proyecto (puede ser un repositorio privado).
@@ -24,6 +24,11 @@ En esta guía, sustituye `tudominio.com` por tu dominio.
 
 Las **fotos** (carpeta `uploads/`) y la **configuración** (`api/config.php`) solo
 existen en el hosting. Los despliegues no las tocan.
+
+> **Atención:** no borres ni vuelvas a crear el repositorio en la pantalla **GIT**
+> de hPanel sin haber descargado antes `public_html/uploads` y
+> `public_html/api/config.php`. Para volver a crearlo hay que vaciar
+> `public_html`, y esos dos no se pueden recuperar desde GitHub.
 
 ## Instalación, paso a paso
 
@@ -68,8 +73,10 @@ Después, en **Actions**, pulsa **Re-run all jobs**.
 
 ### 5. Conectar Hostinger con GitHub
 
-1. La carpeta `public_html` debe estar vacía. Si tiene la página de bienvenida de
-   Hostinger, bórrala desde el **Administrador de archivos**.
+1. La carpeta `public_html` debe estar vacía antes de la primera descarga. En el
+   **Administrador de archivos**, activa primero **mostrar archivos ocultos** y
+   borra todo lo que haya, incluidos el `.htaccess` y el `default.php` que trae
+   Hostinger.
 2. En hPanel, abre **Avanzado** → **GIT**.
 3. Si tu repositorio es privado: copia la **clave SSH** que muestra esa pantalla
    y pégala en GitHub, en **Settings** → **Deploy keys** → **Add deploy key** (sin
@@ -215,7 +222,7 @@ No cambies el nombre de la rama `deploy` ni la borres.
 ## Para quien programe
 
 React, Vite y Tailwind; API en PHP sin Composer; MariaDB o MySQL. Requisitos:
-Node 24, PHP 8.1+ y MariaDB.
+Node 24, PHP 8.2+ y MariaDB.
 
 ```bash
 npm ci

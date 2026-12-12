@@ -26,6 +26,7 @@ export default function Login({ expired, onLogin }: { expired?: boolean; onLogin
 
   async function submit(event: FormEvent) {
     event.preventDefault()
+    if (busy) return
     setError('')
     setBusy(true)
     try {
@@ -46,7 +47,7 @@ export default function Login({ expired, onLogin }: { expired?: boolean; onLogin
         <TextField label="Usuario" value={usuario} onChange={setUsuario} autoComplete="username" autoCapitalize="none" required autoFocus />
         <TextField label="Contraseña" type="password" value={password} onChange={setPassword} autoComplete="current-password" required />
         <ErrorMessage>{error}</ErrorMessage>
-        <button type="submit" className="btn btn-cobalto" disabled={busy}>
+        <button type="submit" className="btn btn-cobalto" aria-disabled={busy}>
           Entrar
         </button>
       </form>

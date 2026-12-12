@@ -38,6 +38,7 @@ function Form({ talent, categories }: { talent?: Talent; categories: Category[] 
 
   async function submit(event: FormEvent) {
     event.preventDefault()
+    if (busy) return
     setError('')
     setSaved('')
     setBusy(true)
@@ -130,7 +131,7 @@ function Form({ talent, categories }: { talent?: Talent; categories: Category[] 
       <ErrorMessage>{error}</ErrorMessage>
       <Success>{saved}</Success>
       <div>
-        <button type="submit" className="btn btn-cobalto w-full sm:w-auto" disabled={busy}>
+        <button type="submit" className="btn btn-cobalto w-full sm:w-auto" aria-disabled={busy}>
           {busy ? 'Guardando…' : talent ? 'Guardar cambios' : 'Crear perfil'}
         </button>
       </div>

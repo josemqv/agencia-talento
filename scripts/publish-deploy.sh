@@ -3,7 +3,8 @@
 # repositorio (lo usa .github/workflows/deploy.yml):  bash scripts/publish-deploy.sh dist
 #
 # Nunca sube uploads/ ni api/config.php, y nunca los borra: como no están en la
-# rama, el `git pull` del hosting no los toca. No se usa --force: el hosting
+# rama, el `git pull` del hosting no los toca. El .gitignore de public/ viaja en
+# la rama para que tampoco los borre un `git clean -fd`. No se usa --force: el hosting
 # necesita que la rama conserve su historia.
 set -euo pipefail
 
@@ -15,7 +16,7 @@ die() {
   exit 1
 }
 
-for required in index.html .htaccess modelo.php api/auth.php api/.user.ini; do
+for required in index.html .htaccess .gitignore modelo.php api/auth.php api/.user.ini; do
   [ -f "$dist/$required" ] || die "falta $required en $dist (¿se ejecutó npm run build?)"
 done
 forbidden=$(cd "$dist" && find . \( -ipath './uploads*' -o -iname '*.sql' \

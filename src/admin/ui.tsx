@@ -23,6 +23,11 @@ export function useFocusNext() {
 }
 
 export function PageTitle({ children, actions }: { children: string; actions?: ReactNode }) {
+  // Al cambiar de vista desaparece lo que tenía el foco (p. ej. "Editar"): pasa al
+  // título. Si sigue en algún sitio, como el menú, no se mueve.
+  useEffect(() => {
+    if (document.activeElement === document.body) focusById(PAGE_TITLE_ID)
+  }, [])
   useEffect(() => {
     document.title = `${children} | Panel`
   }, [children])

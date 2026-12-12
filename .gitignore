@@ -1,0 +1,7 @@
+.local/
+.superpowers/
+node_modules/
+dist/
+uploads/
+public/uploads/
+public/api/config.php

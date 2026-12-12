@@ -1,5 +1,6 @@
 <?php
-// Router para `php -S` en desarrollo: sirve solo /api y /uploads desde public/.
+// Router para `php -S` en desarrollo: sirve /api y /uploads desde public/, y
+// /modelo/* con modelo.php (como el .htaccess del hosting).
 // Deniega api/config.php, api/lib/, archivos ocultos y PHP dentro de uploads/.
 
 function deny(int $status, string $message): void
@@ -11,9 +12,15 @@ function deny(int $status, string $message): void
 
 $path = rawurldecode((string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH));
 
-// Windows ignora puntos y espacios finales y admite nombres cortos (~): se rechazan.
-if (preg_match('#[\\\\~:\x00]|[. ](/|$)|/\.#', $path)) {
+// Windows ignora puntos y espacios finales, admite nombres cortos (~) y trata
+// <>"*?| como comodines: se rechazan.
+if (preg_match('#[\\\\~:\x00<>"*?|]|[. ](/|$)|/\.#', $path)) {
     deny(404, 'No encontrado.');
+    return true;
+}
+
+if (str_starts_with($path, '/modelo/')) {
+    require __DIR__ . '/../public/modelo.php';
     return true;
 }
 

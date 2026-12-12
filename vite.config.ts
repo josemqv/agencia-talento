@@ -8,11 +8,11 @@ import { defineConfig } from 'vitest/config'
 const API = 'http://localhost:8000'
 
 /** Rutas de public/ que nunca deben llegar a dist/: fotos subidas y secretos. */
-function isExcluded(path: string): boolean {
+export function isExcluded(path: string): boolean {
   const p = path.replaceAll('\\', '/').toLowerCase()
   if (p === 'uploads' || p.endsWith('/.gitkeep')) return true
-  // config.php y sus copias (config.php.bak, config.local.php...), salvo el ejemplo.
-  return p.startsWith('api/config.') && p !== 'api/config.example.php'
+  // config.php y cualquier copia (config.php.bak, config-copia.php...), salvo el ejemplo.
+  return p.startsWith('api/config') && p !== 'api/config.example.php'
 }
 
 /** Sustituye la copia de public/ de Vite, que no permite excluir archivos. */
@@ -41,7 +41,7 @@ export default defineConfig({
   build: { copyPublicDir: false },
   server: {
     // El servidor de Vite no debe entregar secretos (los primeros son los valores por defecto).
-    fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/config.php*', '**/.local/**', '**/.talento-sessions/**'] },
+    fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/config.php*', '**/api/config*', '**/.local/**', '**/.talento-sessions/**'] },
     proxy: {
       '/api/': API,
       '/uploads/': API,

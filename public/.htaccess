@@ -1,0 +1,46 @@
+# Reglas del hosting (LiteSpeed/Apache). Se publica con cada despliegue: los
+# cambios hechos a mano en el servidor se pierden en el siguiente.
+Options -Indexes
+DirectoryIndex index.html
+
+# Segunda barrera, por si mod_rewrite no estuviera activo.
+<FilesMatch "(?i)^(\.|config)|\.(sql|log|bak)$">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Nada oculto (.git, .user.ini...), salvo .well-known (certificado SSL). PHP
+    # lee api/.user.ini del disco: bloquearlo por web no le afecta.
+    RewriteRule (^|/)\.(?!well-known(/|$)) - [F]
+    # Configuración, código interno de la API y archivos SQL.
+    RewriteRule ^api/+(config|lib(/|$)) - [F,NC]
+    RewriteRule \.(sql|log|bak)$ - [F,NC]
+
+    # Siempre por HTTPS. Se exceptúan la validación del certificado, el equipo
+    # local y lo que un proxy ya recibió por HTTPS (evita bucles). Si la web aún
+    # no tiene certificado SSL, actívalo antes de publicar.
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
+    RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:\d+)?$ [NC]
+    RewriteCond %{REQUEST_URI} !^/\.well-known/
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
+    # Perfiles: vista previa al compartir.
+    RewriteRule ^modelo/ modelo.php [L]
+
+    # Lo que existe se entrega tal cual. Un recurso, una foto o un endpoint que
+    # falta es un 404; cualquier otra ruta la resuelve la aplicación.
+    RewriteCond %{REQUEST_FILENAME} -f
+    RewriteRule ^ - [L]
+    RewriteRule ^(api|uploads|assets|\.well-known)/ - [L]
+    RewriteRule ^ index.html [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+    # Tras un despliegue, el navegador debe pedir la página nueva.
+    <Files "index.html">
+        Header set Cache-Control "no-cache"
+    </Files>
+</IfModule>

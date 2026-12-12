@@ -9,13 +9,6 @@ const SESSION_TTL = 8 * 3600;
 const MAX_ATTEMPTS = 5;
 const ATTEMPT_WINDOW_MINUTES = 15;
 
-function is_https(): bool
-{
-    // La cabecera del proxy solo puede volver la cookie más estricta.
-    return !in_array(strtolower($_SERVER['HTTPS'] ?? ''), ['', 'off'], true)
-        || strtolower($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
-}
-
 function session_boot(): void
 {
     if (session_status() === PHP_SESSION_ACTIVE) {

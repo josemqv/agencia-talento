@@ -16,6 +16,13 @@ function config(): array
     return $config;
 }
 
+function is_https(): bool
+{
+    // La cabecera del proxy solo puede volver más estrictas la cookie y los enlaces.
+    return !in_array(strtolower($_SERVER['HTTPS'] ?? ''), ['', 'off'], true)
+        || strtolower($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+}
+
 /** Carpeta donde se guardan las fotos; las rutas de la base son relativas a ella. */
 function uploads_dir(): string
 {

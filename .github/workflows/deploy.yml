@@ -1,0 +1,45 @@
+# Prueba, compila y publica dist/ en la rama `deploy` (la que descarga Hostinger).
+name: Publicar
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publicar
+
+jobs:
+  publicar:
+    runs-on: ubuntu-24.04
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: 'yes'
+        ports:
+          - 3307:3306 # El puerto que usan las pruebas por defecto.
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: gd, pdo_mysql, mbstring, fileinfo, exif
+      - name: Cliente de MariaDB
+        run: sudo apt-get update && sudo apt-get install -y mariadb-client
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Publicar en la rama deploy
+        if: github.ref == 'refs/heads/main'
+        run: bash scripts/publish-deploy.sh dist

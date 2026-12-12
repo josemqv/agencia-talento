@@ -10,6 +10,9 @@ return [
     // Llave para crear el primer administrador. Cámbiala por una frase larga y
     // aleatoria: con este valor de ejemplo, o vacía, la instalación se rechaza.
     'setup_key' => 'CAMBIA-ESTA-LLAVE',
+    // Dirección de la web, sin barra final. Se usa en la vista previa al compartir
+    // un perfil; sin ella se toma la de cada petición.
+    // 'base_url' => 'https://tudominio.com',
     // Opcional: carpeta de las fotos subidas. Por defecto, uploads/ junto a api/.
     // 'uploads_dir' => __DIR__ . '/../uploads',
     // Opcional: carpeta de sesiones, fuera de la raíz web. Por defecto,

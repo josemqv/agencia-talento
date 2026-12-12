@@ -196,6 +196,12 @@ La primera foto de un talento queda como principal.
 
 404 si la foto o el talento no existen.
 
+## Vista previa al compartir (modelo.php)
+
+- `GET /modelo/<slug>` → `index.html` con título, descripción y etiquetas Open Graph del perfil. Oculto o inexistente: 404 con el `index.html` sin datos (la aplicación muestra «no disponible»). Sin base de datos: 503 con el `index.html`.
+- `GET /modelo/<slug>/og.jpg` → foto principal en JPEG (lado máximo 1200 px); 404 si el perfil está oculto o no tiene foto.
+- Las direcciones absolutas salen de `base_url` de `config.php`; si falta, de la cabecera `Host` cuando tiene forma de dominio.
+
 ## Desarrollo y pruebas
 
 - Local: copiar `public/api/config.example.php` a `config.php`; `npm run db`, `npm run api`, `npm run dev`.

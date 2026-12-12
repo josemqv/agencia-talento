@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react'
-import { apiSend } from '../lib/api'
+import { useState } from 'react'
+import { ApiFailure, apiSend } from '../lib/api'
 import { useResource } from '../lib/useResource'
 
 interface Item {
@@ -14,13 +14,6 @@ export function useAdminList<T extends Item>(endpoint: string) {
   const [error, setError] = useState('')
   const [announcement, setAnnouncement] = useState('')
   const [saving, setSaving] = useState(false)
-  const focused = useRef<HTMLElement | null>(null)
-
-  // Al mover una fila el navegador puede quitarle el foco al botón: se devuelve.
-  useLayoutEffect(() => {
-    focused.current?.focus()
-    focused.current = null
-  }, [data])
 
   const items = data ?? []
   const replace = (item: T) => update((all) => all.map((other) => (other.id === item.id ? item : other)))
@@ -29,8 +22,11 @@ export function useAdminList<T extends Item>(endpoint: string) {
     setError('')
     try {
       await action()
+      return true
     } catch (failure) {
-      setError((failure as Error).message)
+      // Con la sesión caducada ya se muestra el acceso.
+      if (!(failure instanceof ApiFailure && failure.status === 401)) setError((failure as Error).message)
+      return false
     }
   }
 
@@ -39,7 +35,6 @@ export function useAdminList<T extends Item>(endpoint: string) {
     const next = [...items]
     const [item] = next.splice(index, 1)
     next.splice(index + delta, 0, item)
-    focused.current = document.activeElement as HTMLElement | null
     update(() => next)
     setSaving(true)
     setAnnouncement(`${item.nombre}: posición ${index + delta + 1} de ${next.length}.`)
@@ -47,7 +42,9 @@ export function useAdminList<T extends Item>(endpoint: string) {
       try {
         await apiSend('PUT', `${endpoint}?action=reorder`, { ids: next.map((i) => i.id) })
       } catch (failure) {
-        update(() => items)
+        // Solo se deshace el orden: lo demás pudo cambiar mientras tanto.
+        const before = items.map((i) => i.id)
+        update((all) => [...all].sort((a, b) => before.indexOf(a.id) - before.indexOf(b.id)))
         setAnnouncement('')
         throw failure
       }

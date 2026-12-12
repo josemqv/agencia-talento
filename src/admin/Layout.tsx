@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { apiSend } from '../lib/api'
 import { ErrorMessage } from './ui'
+import { confirmLeave } from './unsaved'
 
 const NAV = [
   { to: '/admin', label: 'Perfiles' },
@@ -15,6 +16,7 @@ export default function Layout({ onLogout }: { onLogout: () => void }) {
   const [error, setError] = useState('')
 
   async function logout() {
+    if (!confirmLeave()) return
     setError('')
     try {
       await apiSend('POST', 'auth.php?action=logout')

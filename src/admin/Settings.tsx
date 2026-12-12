@@ -5,7 +5,20 @@ import { uploadUrl } from '../lib/media'
 import type { Settings as SiteSettings } from '../lib/types'
 import { useResource } from '../lib/useResource'
 import ImagePicker from './ImagePicker'
-import { Checkbox, ConfirmDialog, ErrorMessage, MoveButtons, PageTitle, PANEL, SMALL, Success, TextArea, TextField } from './ui'
+import {
+  Checkbox,
+  ConfirmDialog,
+  ErrorMessage,
+  MoveButtons,
+  PageTitle,
+  PANEL,
+  SMALL,
+  Success,
+  TextArea,
+  TextField,
+  useFocusNext,
+} from './ui'
+import { useUnsavedWarning } from './unsaved'
 import { uploadImage } from './upload'
 
 type TextKey = Exclude<keyof SiteSettings, 'logo' | 'metricas' | 'faqs' | 'mostrar_tarifas'>
@@ -31,6 +44,18 @@ function Form({ settings }: { settings: SiteSettings }) {
   const [error, setError] = useState('')
   const [saved, setSaved] = useState('')
   const [busy, setBusy] = useState(false)
+
+  const focusNext = useFocusNext()
+
+  // Lo que se envía al guardar (el logo va aparte).
+  const { logo: _logo, metricas: _metricas, faqs: _faqs, ...rest } = values
+  const payload = {
+    ...rest,
+    metricas: metrics.map(({ etiqueta, valor }) => ({ etiqueta, valor })),
+    faqs: faqs.map(({ pregunta, respuesta }) => ({ pregunta, respuesta })),
+  }
+  const [baseline, setBaseline] = useState(() => JSON.stringify(payload))
+  useUnsavedWarning(JSON.stringify(payload) !== baseline)
 
   const touch = () => setSaved('')
   const bind = (key: TextKey) => ({
@@ -58,13 +83,9 @@ function Form({ settings }: { settings: SiteSettings }) {
     setError('')
     setSaved('')
     setBusy(true)
-    const { logo: _logo, metricas: _metricas, faqs: _faqs, ...rest } = values
     try {
-      await apiSend('PUT', 'settings.php', {
-        ...rest,
-        metricas: metrics.map(({ etiqueta, valor }) => ({ etiqueta, valor })),
-        faqs: faqs.map(({ pregunta, respuesta }) => ({ pregunta, respuesta })),
-      })
+      await apiSend('PUT', 'settings.php', payload)
+      setBaseline(JSON.stringify(payload))
       setSaved('Ajustes guardados.')
     } catch (failure) {
       setError((failure as Error).message)
@@ -82,6 +103,7 @@ function Form({ settings }: { settings: SiteSettings }) {
         <p className="text-sm text-grafito">Sin logo se muestra el nombre de la agencia. Se guarda al elegirlo.</p>
         {logo && <img src={uploadUrl(logo)} alt="Logo actual" className="max-h-24 max-w-full" />}
         <ImagePicker
+          id="selector-logo"
           label={logo ? 'Cambiar logo' : 'Subir logo'}
           disabled={busy}
           onFiles={([file]) => changeLogo(() => uploadImage<SiteSettings>('logo', file))}
@@ -236,7 +258,11 @@ function Form({ settings }: { settings: SiteSettings }) {
           onCancel={() => setRemovingLogo(false)}
           onConfirm={() => {
             setRemovingLogo(false)
-            void changeLogo(() => apiSend<SiteSettings>('PUT', 'settings.php', { logo: null }))
+            void changeLogo(async () => {
+              const updated = await apiSend<SiteSettings>('PUT', 'settings.php', { logo: null })
+              focusNext('selector-logo')
+              return updated
+            })
           }}
         >
           <p>El archivo se borra del sitio. No se puede deshacer.</p>

@@ -13,7 +13,10 @@ export default function Catalogo() {
   const [params, setParams] = useSearchParams()
   useTitle('Catálogo')
 
-  const selected = categories.data?.find((c) => c.slug === params.get('categoria')) ?? null
+  const wanted = params.get('categoria')
+  const selected = categories.data?.find((c) => c.slug === wanted) ?? null
+  // Con ?categoria= se espera a las categorías para no enseñar antes a todos.
+  const loading = talents.loading || (!!wanted && categories.loading)
   const shown = (talents.data ?? []).filter((t) => !selected || t.categoria_id === selected.id)
   const select = (slug?: string) => setParams(slug ? { categoria: slug } : {}, { replace: true })
 
@@ -40,26 +43,27 @@ export default function Catalogo() {
         </div>
       )}
 
+      {categories.error && (
+        <ErrorState message={`No pudimos cargar las categorías. ${categories.error.message}`} onRetry={categories.reload} />
+      )}
+
       <div className="mt-6">
+        {/* Siempre presente: así el recuento se anuncia al cambiar. */}
+        <p role="status" className="mb-4 text-grafito">
+          {!talents.error && !loading && (shown.length === 1 ? '1 perfil' : `${shown.length} perfiles`)}
+        </p>
         {talents.error ? (
           <ErrorState message={talents.error.message} onRetry={talents.reload} />
-        ) : talents.loading ? (
+        ) : loading ? (
           <Loading>Cargando perfiles…</Loading>
+        ) : shown.length > 0 ? (
+          <TalentGrid talents={shown} />
         ) : (
-          <>
-            <p role="status" className="mb-4 text-grafito">
-              {shown.length === 1 ? '1 perfil' : `${shown.length} perfiles`}
-            </p>
-            {shown.length > 0 ? (
-              <TalentGrid talents={shown} />
-            ) : (
-              <p className="bg-fondo p-6">
-                {selected
-                  ? 'No hay perfiles en esta categoría por ahora. Elige otra o escríbenos.'
-                  : 'Todavía no hay perfiles publicados. Escríbenos y te enviamos opciones.'}
-              </p>
-            )}
-          </>
+          <p className="bg-fondo p-6">
+            {selected
+              ? 'No hay perfiles en esta categoría por ahora. Elige otra o escríbenos.'
+              : 'Todavía no hay perfiles publicados. Escríbenos y te enviamos opciones.'}
+          </p>
         )}
       </div>
     </div>

@@ -3,7 +3,7 @@ import { apiSend } from '../lib/api'
 import { uploadUrl } from '../lib/media'
 import type { Photo } from '../lib/types'
 import ImagePicker from './ImagePicker'
-import { ConfirmDialog, ErrorMessage, PANEL, SMALL } from './ui'
+import { ConfirmDialog, ErrorMessage, focusById, PANEL, SMALL } from './ui'
 import { uploadImage } from './upload'
 
 interface Props {
@@ -32,22 +32,25 @@ export default function PhotoManager({ talentId, name, initial }: Props) {
         setErrors((previous) => [...previous, `${file.name}: ${(failure as Error).message}`])
       }
     }
-    setStatus(done === 1 ? 'Se subió 1 foto.' : `Se subieron ${done} fotos.`)
+    setStatus(done === 0 ? '' : done === 1 ? 'Se subió 1 foto.' : `Se subieron ${done} fotos.`)
     setBusy(false)
   }
 
   async function change(action: () => Promise<Photo[]>, message: string) {
-    if (busy) return
+    if (busy) return false
     setErrors([])
     setStatus('')
     setBusy(true)
     try {
       setPhotos(await action())
       setStatus(message)
+      return true
     } catch (failure) {
       setErrors([(failure as Error).message])
+      return false
+    } finally {
+      setBusy(false)
     }
-    setBusy(false)
   }
 
   function move(index: number, delta: -1 | 1) {
@@ -63,7 +66,7 @@ export default function PhotoManager({ talentId, name, initial }: Props) {
   return (
     <section id="fotos" aria-labelledby="fotos-titulo" className={PANEL}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="fotos-titulo" className="nombre text-xl">
+        <h2 id="fotos-titulo" tabIndex={-1} className="nombre text-xl">
           Fotos
         </h2>
         <ImagePicker label="Añadir fotos" multiple disabled={busy} onFiles={upload} />
@@ -75,7 +78,7 @@ export default function PhotoManager({ talentId, name, initial }: Props) {
         {status}
       </p>
       <ErrorMessage>
-        {errors.length > 0 && errors.map((message) => <p key={message}>{message}</p>)}
+        {errors.length > 0 && errors.map((message, i) => <p key={i}>{message}</p>)}
       </ErrorMessage>
 
       {photos.length === 0 ? (
@@ -89,29 +92,25 @@ export default function PhotoManager({ talentId, name, initial }: Props) {
             return (
               <li key={photo.id} className="flex flex-col gap-2">
                 <img src={uploadUrl(photo.archivo)} alt={`Foto ${n} de ${name}`} className="aspect-3/4 w-full bg-fondo object-cover" />
-                {photo.principal ? (
-                  <p className="flex min-h-11 items-center justify-center rounded-full bg-fondo text-sm font-semibold">Principal</p>
-                ) : (
-                  <button
-                    type="button"
-                    className={`${SMALL} btn-linea`}
-                    aria-label={`Hacer principal la foto ${n}`}
-                    onClick={() =>
-                      change(
-                        () => apiSend<Photo[]>('PUT', `upload.php?action=primary&id=${photo.id}`),
-                        'Foto principal cambiada.',
-                      )
-                    }
-                  >
-                    Hacer principal
-                  </button>
-                )}
+                {/* Un solo botón en los dos estados, para que no se pierda el foco. */}
+                <button
+                  type="button"
+                  className={`${SMALL} ${photo.principal ? 'bg-fondo aria-disabled:opacity-100' : 'btn-linea'}`}
+                  aria-label={photo.principal ? `Principal: foto ${n}` : `Hacer principal la foto ${n}`}
+                  aria-disabled={photo.principal || busy}
+                  onClick={() =>
+                    !photo.principal &&
+                    change(() => apiSend<Photo[]>('PUT', `upload.php?action=primary&id=${photo.id}`), 'Foto principal cambiada.')
+                  }
+                >
+                  {photo.principal ? 'Principal' : 'Hacer principal'}
+                </button>
                 <div className="flex flex-wrap justify-center gap-1">
                   <button
                     type="button"
                     className="btn btn-linea size-11 shrink-0 p-0"
                     aria-label={`Mover la foto ${n} antes`}
-                    aria-disabled={first}
+                    aria-disabled={first || busy}
                     onClick={() => !first && move(index, -1)}
                   >
                     <span aria-hidden="true">←</span>
@@ -120,12 +119,12 @@ export default function PhotoManager({ talentId, name, initial }: Props) {
                     type="button"
                     className="btn btn-linea size-11 shrink-0 p-0"
                     aria-label={`Mover la foto ${n} después`}
-                    aria-disabled={last}
+                    aria-disabled={last || busy}
                     onClick={() => !last && move(index, 1)}
                   >
                     <span aria-hidden="true">→</span>
                   </button>
-                  <button type="button" className={`${SMALL} text-rojo underline`} aria-label={`Eliminar la foto ${n}`} onClick={() => setDoomed(photo)}>
+                  <button type="button" className={`${SMALL} text-rojo underline`} aria-label={`Eliminar la foto ${n}`} aria-disabled={busy} onClick={() => !busy && setDoomed(photo)}>
                     Eliminar
                   </button>
                 </div>
@@ -141,7 +140,9 @@ export default function PhotoManager({ talentId, name, initial }: Props) {
           onCancel={() => setDoomed(null)}
           onConfirm={() => {
             setDoomed(null)
-            void change(() => apiSend<Photo[]>('DELETE', `upload.php?id=${doomed.id}`), 'Foto eliminada.')
+            void change(() => apiSend<Photo[]>('DELETE', `upload.php?id=${doomed.id}`), 'Foto eliminada.').then(
+              (done) => done && focusById('fotos-titulo'),
+            )
           }}
         >
           <img src={uploadUrl(doomed.archivo)} alt="Foto que se va a eliminar" className="h-40 w-30 object-cover" />

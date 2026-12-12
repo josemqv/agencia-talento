@@ -9,9 +9,19 @@ interface Props {
 
 /** Cotizar con la agencia. Cada botón solo aparece si su dato está configurado. */
 export default function QuoteButtons({ asunto, mensaje, className = '' }: Props) {
-  const { settings } = useSite()
+  const { settings, error, reload } = useSite()
   const whatsapp = settings && soloDigitos(settings.whatsapp)
   const correo = settings?.correo.trim()
+  if (error) {
+    return (
+      <div className={className}>
+        <p>No pudimos cargar los botones para cotizar.</p>
+        <button type="button" className="btn btn-linea mt-2" onClick={reload}>
+          Reintentar
+        </button>
+      </div>
+    )
+  }
   if (!whatsapp && !correo) return null
 
   return (

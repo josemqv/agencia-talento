@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { apiSend } from '../lib/api'
 import { uploadUrl } from '../lib/media'
 import type { Service } from '../lib/types'
@@ -8,15 +8,19 @@ import {
   Checkbox,
   ConfirmDialog,
   ErrorMessage,
+  focusById,
   MoveButtons,
+  PAGE_TITLE_ID,
   PageTitle,
   PANEL,
   SMALL,
   Success,
   TextArea,
   TextField,
+  useFocusNext,
   VisibleSwitch,
 } from './ui'
+import { useUnsavedWarning } from './unsaved'
 import { uploadImage } from './upload'
 import { useAdminList } from './useAdminList'
 
@@ -25,15 +29,32 @@ interface FormProps {
   notice: string
   onSaved: (service: Service, created: boolean) => void
   onClose: () => void
+  onDirty: (dirty: boolean) => void
 }
 
-function ServiceForm({ service, notice, onSaved, onClose }: FormProps) {
-  const [values, setValues] = useState({
+function ServiceForm({ service, notice, onSaved, onClose, onDirty }: FormProps) {
+  const [values, setValues] = useState(() => ({
     nombre: service?.nombre ?? '',
     descripcion: service?.descripcion ?? '',
     tarifa: service?.tarifa ?? '',
     visible: service?.visible ?? true,
-  })
+  }))
+  const [baseline, setBaseline] = useState(values)
+  const dirty = JSON.stringify(values) !== JSON.stringify(baseline)
+  useUnsavedWarning(dirty)
+  useEffect(() => {
+    onDirty(dirty)
+    return () => onDirty(false)
+  }, [dirty, onDirty])
+
+  // El interruptor de la fila también cambia la visibilidad: el formulario la sigue.
+  const visible = service?.visible
+  useEffect(() => {
+    if (visible === undefined) return
+    setValues((previous) => ({ ...previous, visible }))
+    setBaseline((previous) => ({ ...previous, visible }))
+  }, [visible])
+  const focusNext = useFocusNext()
   const [image, setImage] = useState(service?.imagen ?? null)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(notice)
@@ -61,7 +82,9 @@ function ServiceForm({ service, notice, onSaved, onClose }: FormProps) {
     event.preventDefault()
     void run(async () => {
       if (service) {
-        onSaved(await apiSend<Service>('PUT', `services.php?id=${service.id}`, values), false)
+        const updated = await apiSend<Service>('PUT', `services.php?id=${service.id}`, values)
+        setBaseline(values)
+        onSaved(updated, false)
         setSaved('Cambios guardados.')
       } else {
         onSaved(await apiSend<Service>('POST', 'services.php', values), true)
@@ -104,6 +127,7 @@ function ServiceForm({ service, notice, onSaved, onClose }: FormProps) {
         <div className="grid justify-items-start gap-3 border-t border-borde pt-4">
           {image && <img src={uploadUrl(image)} alt="Imagen actual del servicio" className="aspect-4/3 w-60 max-w-full object-cover" />}
           <ImagePicker
+            id={`imagen-servicio-${service.id}`}
             label={image ? 'Cambiar imagen' : 'Añadir imagen'}
             disabled={busy}
             onFiles={([file]) => run(async () => applyImage(await uploadImage<Service>('service', file, service.id)))}
@@ -121,7 +145,10 @@ function ServiceForm({ service, notice, onSaved, onClose }: FormProps) {
           onCancel={() => setRemoving(false)}
           onConfirm={() => {
             setRemoving(false)
-            void run(async () => applyImage(await apiSend<Service>('PUT', `services.php?id=${service!.id}`, { imagen: null })))
+            void run(async () => {
+              applyImage(await apiSend<Service>('PUT', `services.php?id=${service!.id}`, { imagen: null }))
+              focusNext(`imagen-servicio-${service!.id}`)
+            })
           }}
         >
           <p>El archivo se borra del sitio. No se puede deshacer.</p>
@@ -137,23 +164,39 @@ export default function Services() {
   const [justCreated, setJustCreated] = useState<number | null>(null)
   const [doomed, setDoomed] = useState<Service | null>(null)
 
-  const close = () => setEditing(null)
+  // Formulario pedido mientras el abierto tiene cambios sin guardar.
+  const [pending, setPending] = useState<{ target: number | 'new' | null } | null>(null)
+  const dirty = useRef(false)
+  const [onDirty] = useState(() => (value: boolean) => {
+    dirty.current = value
+  })
+  const focusNext = useFocusNext()
+
+  function show(target: number | 'new' | null) {
+    // Al cerrar, el foco vuelve al botón que abrió el formulario.
+    if (target === null) focusNext(editing === 'new' ? 'nuevo-servicio' : `editar-servicio-${editing}`)
+    setJustCreated(null)
+    setEditing(target)
+  }
+  function open(target: number | 'new' | null) {
+    if (target === editing) return
+    if (dirty.current) setPending({ target })
+    else show(target)
+  }
+  const close = () => open(null)
+
   function saved(service: Service, created: boolean) {
     if (!created) return list.replace(service)
     list.add(service)
     setJustCreated(service.id)
     setEditing(service.id)
   }
-  function open(id: number | 'new') {
-    setJustCreated(null)
-    setEditing(id)
-  }
 
   return (
     <>
       <PageTitle
         actions={
-          <button type="button" className="btn btn-cobalto" onClick={() => open('new')}>
+          <button id="nuevo-servicio" type="button" className="btn btn-cobalto" onClick={() => open('new')}>
             Nuevo servicio
           </button>
         }
@@ -162,7 +205,7 @@ export default function Services() {
       </PageTitle>
       {editing === 'new' && (
         <div className="mb-4">
-          <ServiceForm notice="" onSaved={saved} onClose={close} />
+          <ServiceForm notice="" onSaved={saved} onClose={close} onDirty={onDirty} />
         </div>
       )}
       <ListStatus list={list}>
@@ -173,7 +216,12 @@ export default function Services() {
               <h2 className="nombre min-w-40 flex-1 text-lg">{service.nombre}</h2>
               <VisibleSwitch name={service.nombre} checked={service.visible} onToggle={() => list.toggle(service)} />
               <MoveButtons name={service.nombre} index={index} total={list.items.length} onMove={(d) => list.move(index, d)} />
-              <button type="button" className={`${SMALL} btn-linea`} aria-label={`Editar ${service.nombre}`} onClick={() => open(service.id)}>
+              <button
+                id={`editar-servicio-${service.id}`}
+                type="button"
+                className={`${SMALL} btn-linea`}
+                aria-label={`Editar ${service.nombre}`}
+                onClick={() => open(service.id)}>
                 Editar
               </button>
               <button
@@ -190,6 +238,7 @@ export default function Services() {
                   notice={justCreated === service.id ? 'Servicio creado. Ahora puedes añadir su imagen.' : ''}
                   onSaved={saved}
                   onClose={close}
+                  onDirty={onDirty}
                 />
               )}
             </li>
@@ -202,10 +251,23 @@ export default function Services() {
           onCancel={() => setDoomed(null)}
           onConfirm={() => {
             setDoomed(null)
-            void list.remove(doomed)
+            void list.remove(doomed).then((done) => done && focusById(PAGE_TITLE_ID))
           }}
         >
           <p>Se borran también sus datos y su imagen. No se puede deshacer.</p>
+        </ConfirmDialog>
+      )}
+      {pending && (
+        <ConfirmDialog
+          title="¿Descartar los cambios sin guardar?"
+          confirmLabel="Sí, descartar"
+          onCancel={() => setPending(null)}
+          onConfirm={() => {
+            setPending(null)
+            show(pending.target)
+          }}
+        >
+          <p>Lo que escribiste en este servicio se perderá.</p>
         </ConfirmDialog>
       )}
     </>

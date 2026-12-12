@@ -21,10 +21,19 @@ export function setSessionExpiredHandler(handler: (() => void) | null) {
   onExpired = handler
 }
 
+const loginListeners = new Set<() => void>()
+
+/** Avisa cuando se vuelve a entrar. Devuelve cómo darse de baja. */
+export function onLogin(listener: () => void) {
+  loginListeners.add(listener)
+  return () => void loginListeners.delete(listener)
+}
+
 /** Solo para las pruebas: olvida el token entre una y otra. */
 export function resetApi() {
   csrf = ''
   onExpired = null
+  loginListeners.clear()
 }
 
 async function request<T>(path: string, init: RequestInit): Promise<T> {
@@ -48,6 +57,7 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
   }
   const token = (data as { csrf?: unknown } | null)?.csrf
   if (typeof token === 'string') csrf = token
+  if (path.includes('action=login')) loginListeners.forEach((listener) => listener())
   return data as T
 }
 

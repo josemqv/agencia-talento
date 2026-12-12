@@ -1,9 +1,26 @@
-import { useEffect, useId, useRef, type ComponentProps, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 
 export const INPUT =
   'mt-1 block w-full min-h-11 rounded-md border border-borde bg-white px-3 py-2 text-base read-only:bg-fondo'
 export const PANEL = 'rounded-lg bg-white p-4 sm:p-6'
 export const SMALL = 'btn text-sm'
+
+export const PAGE_TITLE_ID = 'titulo-panel'
+
+export const focusById = (id: string) => document.getElementById(id)?.focus()
+
+/** Enfoca un elemento que aparecerá con el siguiente dibujado (p. ej. al cerrar un formulario). */
+export function useFocusNext() {
+  const target = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    if (!target.current) return
+    focusById(target.current)
+    target.current = null
+  })
+  return useCallback((id: string) => {
+    target.current = id
+  }, [])
+}
 
 export function PageTitle({ children, actions }: { children: string; actions?: ReactNode }) {
   useEffect(() => {
@@ -11,7 +28,7 @@ export function PageTitle({ children, actions }: { children: string; actions?: R
   }, [children])
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="titular text-3xl">{children}</h1>
+      <h1 id={PAGE_TITLE_ID} tabIndex={-1} className="titular text-3xl">{children}</h1>
       {actions}
     </div>
   )
@@ -91,12 +108,16 @@ export const ErrorMessage = ({ children }: { children: ReactNode }) =>
     </div>
   ) : null
 
-export const Success = ({ children }: { children: ReactNode }) =>
-  children ? (
-    <p role="status" className="rounded-md border-l-8 border-whats bg-white p-3 font-semibold text-whats">
-      {children}
+/** La región existe antes que su texto: si no, los lectores de pantalla no lo anuncian. */
+export function Success({ children }: { children: ReactNode }) {
+  const [shown, setShown] = useState<ReactNode>(null)
+  useEffect(() => setShown(children), [children])
+  return (
+    <p role="status" className={shown ? 'rounded-md border-l-8 border-whats bg-white p-3 font-semibold text-whats' : 'sr-only'}>
+      {shown}
     </p>
-  ) : null
+  )
+}
 
 /** Interruptor visible/oculto. El texto es fijo para que coincida con su nombre accesible. */
 export function VisibleSwitch({ name, checked, onToggle }: { name: string; checked: boolean; onToggle: () => void }) {
@@ -154,10 +175,11 @@ interface ConfirmProps {
   children: ReactNode
   onConfirm: () => void
   onCancel: () => void
+  confirmLabel?: string
 }
 
-/** Confirmación antes de borrar. El foco empieza en "Cancelar". */
-export function ConfirmDialog({ title, children, onConfirm, onCancel }: ConfirmProps) {
+/** Confirmación antes de borrar o descartar. El foco empieza en "Cancelar". */
+export function ConfirmDialog({ title, children, onConfirm, onCancel, confirmLabel = 'Sí, eliminar' }: ConfirmProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
@@ -168,7 +190,9 @@ export function ConfirmDialog({ title, children, onConfirm, onCancel }: ConfirmP
     else dialog.setAttribute('open', '')
     return () => {
       dialog.close?.()
-      if (opener?.isConnected) opener.focus()
+      // Solo si el foco se perdió: un formulario recién abierto puede haberlo tomado.
+      const lost = document.activeElement === document.body || dialog.contains(document.activeElement)
+      if (lost && opener?.isConnected) opener.focus()
     }
   }, [])
 
@@ -191,7 +215,7 @@ export function ConfirmDialog({ title, children, onConfirm, onCancel }: ConfirmP
           Cancelar
         </button>
         <button type="button" className="btn btn-peligro" onClick={onConfirm}>
-          Sí, eliminar
+          {confirmLabel}
         </button>
       </div>
     </dialog>

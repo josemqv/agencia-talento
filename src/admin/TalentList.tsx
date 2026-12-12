@@ -5,7 +5,7 @@ import { photosMainFirst, uploadUrl } from '../lib/media'
 import type { Category, Talent } from '../lib/types'
 import { useResource } from '../lib/useResource'
 import ListStatus from './ListStatus'
-import { ConfirmDialog, MoveButtons, PageTitle, SMALL, VisibleSwitch } from './ui'
+import { ConfirmDialog, focusById, MoveButtons, PAGE_TITLE_ID, PageTitle, SMALL, VisibleSwitch } from './ui'
 import { useAdminList } from './useAdminList'
 
 export default function TalentList() {
@@ -72,7 +72,7 @@ export default function TalentList() {
           onCancel={() => setDoomed(null)}
           onConfirm={() => {
             setDoomed(null)
-            void list.remove(doomed)
+            void list.remove(doomed).then((done) => done && focusById(PAGE_TITLE_ID))
           }}
         >
           <p>Se borran sus datos y todas sus fotos. No se puede deshacer.</p>

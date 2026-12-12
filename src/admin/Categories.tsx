@@ -2,7 +2,19 @@ import { useState, type FormEvent } from 'react'
 import { apiSend } from '../lib/api'
 import type { Category } from '../lib/types'
 import ListStatus from './ListStatus'
-import { ConfirmDialog, ErrorMessage, MoveButtons, PageTitle, PANEL, SMALL, TextField, VisibleSwitch } from './ui'
+import {
+  ConfirmDialog,
+  ErrorMessage,
+  focusById,
+  MoveButtons,
+  PAGE_TITLE_ID,
+  PageTitle,
+  PANEL,
+  SMALL,
+  TextField,
+  useFocusNext,
+  VisibleSwitch,
+} from './ui'
 import { useAdminList } from './useAdminList'
 
 export default function Categories() {
@@ -11,6 +23,12 @@ export default function Categories() {
   const [editing, setEditing] = useState<{ id: number; nombre: string } | null>(null)
   const [error, setError] = useState('')
   const [doomed, setDoomed] = useState<Category | null>(null)
+  const focusNext = useFocusNext()
+
+  function stopEditing() {
+    focusNext(`renombrar-${editing!.id}`)
+    setEditing(null)
+  }
 
   async function submit(event: FormEvent, action: () => Promise<void>) {
     event.preventDefault()
@@ -31,7 +49,7 @@ export default function Categories() {
   const rename = (event: FormEvent) =>
     submit(event, async () => {
       list.replace(await apiSend<Category>('PUT', `categories.php?id=${editing!.id}`, { nombre: editing!.nombre }))
-      setEditing(null)
+      stopEditing()
     })
 
   return (
@@ -70,7 +88,7 @@ export default function Categories() {
                   <button type="submit" className="btn btn-cobalto">
                     Guardar nombre
                   </button>
-                  <button type="button" className="btn btn-linea" onClick={() => setEditing(null)}>
+                  <button type="button" className="btn btn-linea" onClick={stopEditing}>
                     Cancelar
                   </button>
                 </form>
@@ -80,6 +98,7 @@ export default function Categories() {
                   <VisibleSwitch name={category.nombre} checked={category.visible} onToggle={() => list.toggle(category)} />
                   <MoveButtons name={category.nombre} index={index} total={list.items.length} onMove={(d) => list.move(index, d)} />
                   <button
+                    id={`renombrar-${category.id}`}
                     type="button"
                     className={`${SMALL} btn-linea`}
                     aria-label={`Renombrar ${category.nombre}`}
@@ -107,7 +126,7 @@ export default function Categories() {
           onCancel={() => setDoomed(null)}
           onConfirm={() => {
             setDoomed(null)
-            void list.remove(doomed)
+            void list.remove(doomed).then((done) => done && focusById(PAGE_TITLE_ID))
           }}
         >
           <p>No se puede deshacer. Solo se puede eliminar si ningún perfil la usa.</p>

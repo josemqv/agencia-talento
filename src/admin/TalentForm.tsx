@@ -5,6 +5,7 @@ import { apiSend } from '../lib/api'
 import type { Category, Talent } from '../lib/types'
 import { useResource } from '../lib/useResource'
 import PhotoManager from './PhotoManager'
+import { useUnsavedWarning } from './unsaved'
 import { Checkbox, ErrorMessage, Field, INPUT, PageTitle, PANEL, Success, TextArea, TextField } from './ui'
 
 const initial = (t?: Talent) => ({
@@ -22,6 +23,8 @@ const initial = (t?: Talent) => ({
 
 function Form({ talent, categories }: { talent?: Talent; categories: Category[] }) {
   const [values, setValues] = useState(() => initial(talent))
+  const [baseline, setBaseline] = useState(() => JSON.stringify(values))
+  useUnsavedWarning(JSON.stringify(values) !== baseline)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState('')
   const [busy, setBusy] = useState(false)
@@ -48,9 +51,11 @@ function Form({ talent, categories }: { talent?: Talent; categories: Category[] 
     try {
       if (talent) {
         await apiSend('PUT', `talent.php?id=${talent.id}`, data)
+        setBaseline(JSON.stringify(values))
         setSaved('Cambios guardados.')
       } else {
         const created = await apiSend<Talent>('POST', 'talent.php', { codigo, ...data })
+        setBaseline(JSON.stringify(values))
         navigate(`/admin/talento/${created.id}`, { state: { created: true } })
       }
     } catch (failure) {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ApiFailure, apiGet } from './api'
+import { ApiFailure, apiGet, onLogin } from './api'
 
 interface State<T> {
   path: string
@@ -34,6 +34,11 @@ export function useResource<T>(path: string) {
   const current = state.path === path
   const data = current ? state.data : null
   const error = current ? state.error : null
+
+  // Lo que falló por sesión caducada se vuelve a pedir al entrar de nuevo.
+  useEffect(() => {
+    if (error?.status === 401) return onLogin(reload)
+  }, [error, reload])
 
   return { data, error, loading: data === null && error === null, reload, update }
 }

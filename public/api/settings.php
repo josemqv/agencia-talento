@@ -101,4 +101,7 @@ function update_settings(): never
     json_out(settings_read());
 }
 
+if (query_string('action') !== '') {
+    fail('Acción no encontrada.', 404);
+}
 require_method('GET', 'PUT') === 'GET' ? json_out(settings_read()) : update_settings();

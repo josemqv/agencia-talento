@@ -236,6 +236,7 @@ describe('ajustes', () => {
     const response = await admin.post('settings.php', body)
     expect(response.status).toBe(405)
     expect(response.headers.get('allow')).toBe('GET, PUT')
+    expect((await visitor().get('settings.php?action=otra')).status).toBe(404)
   })
 
   it('guarda parcialmente, con métricas y preguntas en orden', async () => {

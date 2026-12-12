@@ -44,7 +44,7 @@ function check_upload(array $file): void
 function upload_images(string $startupWarning): never
 {
     // Con un cuerpo mayor que post_max_size, $_POST y $_FILES llegan vacíos.
-    $limit = ini_parse_quantity(ini_get('post_max_size'));
+    $limit = ini_bytes(ini_get('post_max_size'));
     if ($limit > 0 && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > $limit) {
         fail('El envío es demasiado grande. Sube menos fotos a la vez o más ligeras.', 413);
     }
@@ -96,19 +96,24 @@ function upload_images(string $startupWarning): never
         array_map(delete_upload(...), $saved);
         throw $e;
     }
+    // La respuesta va fuera del try: ya confirmado, un error no debe borrar archivos.
+    match ($target) {
+        'talent' => photo_list($id, 201),
+        'service' => json_out(service_shape(find_row('services', $id)), 201),
+        'logo' => json_out(settings_read(), 201),
+    };
 }
 
 /** Bloquea el perfil para que dos cambios a la vez no dejen dos principales. */
 function lock_talent(int $id): void
 {
-    if (!run('SELECT id FROM talent WHERE id = ? FOR UPDATE', [$id])->fetchColumn()) {
-        fail('No encontrado.', 404);
-    }
+    run('SELECT id FROM talent WHERE id = ? FOR UPDATE', [$id]);
 }
 
-function add_photos(int $talentId, array $paths): never
+function add_photos(int $talentId, array $paths): void
 {
     db()->beginTransaction();
+    // Si el perfil se borró entretanto, la clave foránea hace fallar la inserción.
     lock_talent($talentId);
     $current = run(
         'SELECT COALESCE(MAX(orden), 0) AS orden, COALESCE(MAX(principal), 0) AS principal FROM photos WHERE talent_id = ?',
@@ -123,11 +128,10 @@ function add_photos(int $talentId, array $paths): never
         ]);
     }
     db()->commit();
-    photo_list($talentId, 201);
 }
 
 /** Imagen de un servicio o logo: sustituye y borra la anterior. */
-function replace_image(string $target, int $id, string $path): never
+function replace_image(string $target, int $id, string $path): void
 {
     [$table, $column] = $target === 'logo' ? ['settings', 'logo'] : ['services', 'imagen'];
     db()->beginTransaction();
@@ -135,7 +139,6 @@ function replace_image(string $target, int $id, string $path): never
     update_row($table, $id, [$column => $path]);
     db()->commit();
     delete_upload($old ?: null);
-    json_out($target === 'logo' ? settings_read() : service_shape(find_row('services', $id)), 201);
 }
 
 function photo_list(int $talentId, int $status = 200): never

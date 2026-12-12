@@ -25,6 +25,12 @@ class ImageError extends RuntimeException
 {
 }
 
+/** Bytes de un valor de php.ini como "40M" (ini_parse_quantity es de PHP 8.2). */
+function ini_bytes(string $value): int
+{
+    return (int) $value * (1024 ** (int) strpos(' KMG', strtoupper(substr(trim($value), -1))));
+}
+
 function make_dir(string $dir): void
 {
     // El segundo is_dir cubre a otra petición que la haya creado entre medias.
@@ -68,7 +74,7 @@ function save_image(string $tmpPath, string $destDir): string
     }
 
     $limit = ini_get('memory_limit');
-    if ($limit !== '-1' && ini_parse_quantity($limit) < 512 * 1024 * 1024) {
+    if ($limit !== '-1' && ini_bytes($limit) < 512 * 1024 * 1024) {
         @ini_set('memory_limit', '512M');
     }
     $source = @$load($tmpPath);

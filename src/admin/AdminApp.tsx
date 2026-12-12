@@ -1,0 +1,82 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Navigate, Route, Routes } from 'react-router'
+import { ErrorState, Loading } from '../components/States'
+import { apiGet, setSessionExpiredHandler } from '../lib/api'
+import type { AuthState } from '../lib/types'
+import Categories from './Categories'
+import Layout from './Layout'
+import Login from './Login'
+import Password from './Password'
+import Services from './Services'
+import Settings from './Settings'
+import Setup from './Setup'
+import TalentForm from './TalentForm'
+import TalentList from './TalentList'
+
+/** `expired`: había sesión y caducó; el panel se conserva oculto debajo del acceso. */
+type Status = 'loading' | 'setup' | 'login' | 'in' | 'expired'
+
+export default function AdminApp() {
+  const [status, setStatus] = useState<Status>('loading')
+  const [error, setError] = useState('')
+
+  const load = useCallback(() => {
+    setError('')
+    apiGet<AuthState>('auth.php').then(
+      (auth) => setStatus(auth.needs_setup ? 'setup' : auth.authenticated ? 'in' : 'login'),
+      (failure: Error) => setError(failure.message),
+    )
+  }, [])
+
+  useEffect(load, [load])
+
+  useEffect(() => {
+    // Primero el token nuevo (ver docs/api.md) y después el acceso.
+    setSessionExpiredHandler(() => {
+      const expire = () => setStatus((current) => (current === 'in' ? 'expired' : current))
+      apiGet('auth.php').then(expire, expire)
+    })
+    return () => setSessionExpiredHandler(null)
+  }, [])
+
+  // El panel no debe aparecer en buscadores.
+  useEffect(() => {
+    const meta = document.createElement('meta')
+    meta.name = 'robots'
+    meta.content = 'noindex'
+    document.head.append(meta)
+    document.title = 'Panel de la agencia'
+    return () => meta.remove()
+  }, [])
+
+  if (error) {
+    return (
+      <main className="mx-auto max-w-md p-4">
+        <ErrorState message={error} onRetry={load} />
+      </main>
+    )
+  }
+  if (status === 'loading') return <Loading />
+  if (status === 'setup') return <Setup onDone={() => setStatus('in')} />
+  if (status === 'login') return <Login onLogin={() => setStatus('in')} />
+
+  return (
+    <>
+      <div hidden={status !== 'in'}>
+        <Routes>
+          <Route element={<Layout onLogout={() => setStatus('login')} />}>
+            <Route index element={<TalentList />} />
+            <Route path="talento/nuevo" element={<TalentForm />} />
+            <Route path="talento/:id" element={<TalentForm />} />
+            <Route path="servicios" element={<Services />} />
+            <Route path="categorias" element={<Categories />} />
+            <Route path="ajustes" element={<Settings />} />
+            <Route path="contrasena" element={<Password />} />
+            <Route path="*" element={<Navigate to="/admin" replace />} />
+          </Route>
+        </Routes>
+      </div>
+      {status === 'expired' && <Login expired onLogin={() => setStatus('in')} />}
+    </>
+  )
+}

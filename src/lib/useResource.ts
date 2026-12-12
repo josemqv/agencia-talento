@@ -25,9 +25,15 @@ export function useResource<T>(path: string) {
   }, [path, attempt])
 
   const reload = useCallback(() => setAttempt((n) => n + 1), [])
+  /** Cambia los datos ya cargados partiendo siempre de los últimos. */
+  const update = useCallback(
+    (change: (data: T) => T) =>
+      setState((previous) => (previous.data === null ? previous : { ...previous, data: change(previous.data) })),
+    [],
+  )
   const current = state.path === path
   const data = current ? state.data : null
   const error = current ? state.error : null
 
-  return { data, error, loading: data === null && error === null, reload }
+  return { data, error, loading: data === null && error === null, reload, update }
 }

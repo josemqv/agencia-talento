@@ -57,7 +57,7 @@ export default function SiteLayout() {
           </Link>
           <nav aria-label="Principal">
             <ul className="flex flex-wrap gap-x-5">
-              {NAV.map((item) => (
+              {NAV.filter((item) => item.to !== '/#preguntas' || settings?.faqs.length).map((item) => (
                 <li key={item.to}>
                   {item.to.includes('#') ? (
                     <Link to={item.to} className={NAV_LINK}>

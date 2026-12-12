@@ -330,6 +330,27 @@ describe('límites de PHP', () => {
     }
   })
 
+  it('un error fatal a mitad de la subida no deja archivos huérfanos', async () => {
+    const { server, client } = await limited({
+      max_execution_time: '2',
+      upload_max_filesize: '10M',
+      post_max_size: '48M',
+    })
+    try {
+      const id = (await client.post('talent.php', { codigo: 'A1', nombre: 'Ana' })).data.id
+      // Suficientes fotos grandes para agotar el tiempo con algunas ya guardadas.
+      const big = image('jpeg', 4000, 3000)
+      const files = Array.from({ length: 20 }, (_, i): File => [`${i}.jpg`, big])
+      const response = await send({ target: 'talent', id: String(id) }, files, client)
+      expect(response.status, response.text).toBe(500)
+      const left = readdirSync(server.uploadsDir, { recursive: true, encoding: 'utf8' })
+      expect(left.filter((name) => name.endsWith('.webp'))).toEqual([])
+      expect(server.sql('SELECT COUNT(*) FROM photos')[0]![0]).toBe('0')
+    } finally {
+      await server.stop()
+    }
+  }, 60_000)
+
   it('el hosting y npm run api admiten archivos de 8 MB', () => {
     const read = (path: string) => readFileSync(join(import.meta.dirname, '../..', path), 'utf8')
     for (const text of [read('public/api/.user.ini'), read('package.json')]) {

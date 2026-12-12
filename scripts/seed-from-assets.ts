@@ -7,8 +7,8 @@
  *   fotos/<codigo>/*.jpg|png|webp   (por orden de nombre; la primera es la principal)
  *   contenido.json (opcional)       categorias, servicios, faqs, ajustes
  *
- * Genera seed.sql (se importa después de schema.sql; repetirlo no duplica ni
- * modifica nada) y las fotos en WebP. seed.sql lleva teléfonos y correos: no
+ * Genera seed.sql (solo para una instalación vacía: si ya hay algún perfil,
+ * importarlo no cambia nada) y las fotos en WebP. seed.sql lleva teléfonos y correos: no
  * se sube a Git. Las fotos necesitan PHP (PHP_BIN o `php` en el PATH).
  */
 import { spawnSync } from 'node:child_process'
@@ -39,7 +39,7 @@ export function decodeText(bytes: Buffer): string {
 
 /** CSV con ; , o tabulador (según la primera línea), comillas y campos de varias líneas. */
 export function parseCsv(text: string): string[][] {
-  const source = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n')
+  const source = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
   const header = source.split('\n', 1)[0]!.replace(/"[^"]*"/g, '')
   const delimiter = [';', ',', '\t'].reduce((best, next) =>
     header.split(next).length > header.split(best).length ? next : best,
@@ -48,14 +48,18 @@ export function parseCsv(text: string): string[][] {
   let row: string[] = []
   let cell = ''
   let quoted = false
+  let line = 1
+  let openedAt = 0
   for (let i = 0; i < source.length; i++) {
     const char = source[i]!
+    if (char === '\n') line++
     if (quoted) {
       if (char !== '"') cell += char
       else if (source[i + 1] === '"') cell += source[++i]
       else quoted = false
     } else if (char === '"' && cell === '') {
       quoted = true
+      openedAt = line
     } else if (char === delimiter) {
       row.push(cell)
       cell = ''
@@ -67,6 +71,7 @@ export function parseCsv(text: string): string[][] {
       cell += char
     }
   }
+  if (quoted) throw new SeedError(`CSV: línea ${openedAt}: hay comillas sin cerrar.`)
   if (cell !== '' || row.length) rows.push([...row, cell])
   return rows
 }
@@ -119,8 +124,37 @@ const richText = (xml: string) =>
     .map(([, text]) => xmlText(text))
     .join('')
 
+const DAMAGED = 'El archivo .xlsx está dañado o no es válido. Ábrelo en Excel y vuelve a guardarlo, o expórtalo como CSV.'
+
+/** Excel guarda como _xHHHH_ los caracteres que el XML no admite (p. ej. _x000D_). */
+const excelText = (text: string) =>
+  text.replace(/_x([0-9a-f]{4})_/gi, (_, code: string) => String.fromCharCode(parseInt(code, 16))).replace(/\r\n?/g, '\n')
+
+/**
+ * Por cada estilo de celda, las cifras de un formato de ceros ("000"): así el
+ * código 7 que Excel muestra como 007 sigue siendo 007.
+ */
+function zeroPadding(styles: string): number[] {
+  const formats = new Map(
+    elements(styles, 'numFmt').map(([a]) => [attribute(a, 'numFmtId'), attribute(a, 'formatCode') ?? '']),
+  )
+  return elements(elements(styles, 'cellXfs')[0]?.[1] ?? '', 'xf').map(([a]) => {
+    const format = formats.get(attribute(a, 'numFmtId')) ?? ''
+    return /^0+$/.test(format) ? format.length : 0
+  })
+}
+
 /** Primera hoja de un .xlsx. Las filas conservan su posición (las vacías quedan como []). */
 export function readXlsx(file: Buffer): string[][] {
+  try {
+    return readSheet(file)
+  } catch {
+    // Cualquier fallo al descomprimir o recorrer el archivo es lo mismo para quien carga.
+    throw new SeedError(DAMAGED)
+  }
+}
+
+function readSheet(file: Buffer): string[][] {
   const read = unzip(file)
   // Sin prefijos de espacio de nombres en las etiquetas (<x:row> -> <row>).
   const xml = (name: string) => (read(name) ?? '').replace(/<(\/?)\w+:/g, '<$1')
@@ -131,11 +165,13 @@ export function readXlsx(file: Buffer): string[][] {
     .map(([attributes]) => attributes)
     .find((attributes) => attribute(attributes, 'Id') === id)
   const path = target && attribute(target, 'Target')
-  if (!path) throw new SeedError('El archivo .xlsx no tiene hojas.')
+  const sheet = path ? xml(path.startsWith('/') ? path.slice(1) : `xl/${path}`) : ''
+  if (!/<\/sheetData>|<sheetData\s*\/>/.test(sheet)) throw new SeedError(DAMAGED)
   const shared = elements(xml('xl/sharedStrings.xml'), 'si').map(([, content]) => richText(content))
+  const padding = zeroPadding(xml('xl/styles.xml'))
 
   const rows: string[][] = []
-  for (const [rowAttributes, content] of elements(xml(path.startsWith('/') ? path.slice(1) : `xl/${path}`), 'row')) {
+  for (const [rowAttributes, content] of elements(sheet, 'row')) {
     const row: string[] = []
     for (const [attributes, cell] of elements(content, 'c')) {
       const letters = /^[A-Z]+/.exec(attribute(attributes, 'r') ?? '')?.[0]
@@ -144,9 +180,12 @@ export function readXlsx(file: Buffer): string[][] {
       let value = xmlText(elements(cell, 'v')[0]?.[1] ?? '')
       if (type === 's') value = shared[Number(value)] ?? ''
       else if (type === 'inlineStr') value = richText(cell)
-      // Números largos (teléfonos) en notación científica.
-      else if (!type && /e/i.test(value)) value = String(Number(value))
-      row[column] = value
+      else if (type === 'e' && value === '#N/A') value = ''
+      else if ((!type || type === 'n') && value !== '' && Number.isFinite(Number(value))) {
+        // "101.0" o la notación científica de los números largos: como se escribió.
+        value = String(Number(value)).padStart(padding[Number(attribute(attributes, 's') ?? 0)] ?? 0, '0')
+      }
+      row[column] = excelText(value)
     }
     const number = Number(attribute(rowAttributes, 'r') ?? rows.length + 1)
     while (rows.length < number - 1) rows.push([])
@@ -184,8 +223,27 @@ function uniqueSlug(name: string, fallback: string, taken: Set<string>): string 
   return slug
 }
 
-const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+/** Equivale en la práctica a FILTER_VALIDATE_EMAIL de PHP, que usa la API. */
+const isEmail = (value: string) => {
+  const atom = "[a-z0-9!#$%&'*+/=?^_`{|}~-]+"
+  const label = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
+  return new RegExp(`^(?=[^@]{1,64}@)${atom}(?:\\.${atom})*@${label}(?:\\.${label})+$`, 'i').test(value)
+}
+
+/** Las celdas con #N/A (fórmulas sin resultado) cuentan como vacías. */
+const cellValue = (value: unknown) => {
+  const text = String(value ?? '').trim()
+  return text === '#N/A' ? '' : text
+}
 const length = (value: string) => [...value].length
+
+function parseJson(bytes: Buffer, name: string): unknown {
+  try {
+    return JSON.parse(decodeText(bytes).replace(/^\uFEFF/, ''))
+  } catch (error) {
+    throw new SeedError(`${name} no es un JSON válido: ${(error as Error).message}`)
+  }
+}
 
 /* Talento */
 
@@ -212,11 +270,11 @@ function talentRows(input: string): { number: number; values: Record<string, str
   const extension = names[0]!.split('.').pop()!.toLowerCase()
 
   if (extension === 'json') {
-    const list: unknown = JSON.parse(decodeText(bytes).replace(/^﻿/, ''))
+    const list = parseJson(bytes, names[0]!)
     if (!Array.isArray(list)) throw new SeedError('talento.json debe ser una lista de perfiles.')
     return list.map((item, i) => ({
       number: i + 1,
-      values: Object.fromEntries(Object.entries(item ?? {}).map(([key, value]) => [key, String(value ?? '').trim()])),
+      values: Object.fromEntries(Object.entries(item ?? {}).map(([key, value]) => [key, cellValue(value)])),
     }))
   }
 
@@ -231,7 +289,7 @@ function talentRows(input: string): { number: number; values: Record<string, str
   return rows
     .map((row, i) => ({
       number: i + 2,
-      values: Object.fromEntries(columns.map((column, j) => [column, (row[j] ?? '').trim()])),
+      values: Object.fromEntries(columns.map((column, j) => [column, cellValue(row[j])])),
     }))
     .filter(({ values }) => Object.values(values).some(Boolean))
 }
@@ -335,7 +393,8 @@ interface Content {
   categorias: string[]
   servicios: { nombre: string; descripcion: string; tarifa: string }[]
   faqs: { pregunta: string; respuesta: string }[]
-  ajustes: Record<string, unknown>
+  /** Ya validados; metricas, como JSON. */
+  ajustes: Record<string, string | boolean>
 }
 
 const SETTINGS: Record<string, number> = {
@@ -343,27 +402,75 @@ const SETTINGS: Record<string, number> = {
   facebook: 255, tiktok: 255, hero_titulo: 160, hero_texto: 5000, sobre_texto: 5000,
 }
 
+const contentError = (message: string) => new SeedError(`contenido.json: ${message}`)
+
+function textField(value: unknown, label: string, max: number, required = false): string {
+  if (value !== undefined && typeof value !== 'string') throw contentError(`${label} debe ser un texto.`)
+  const clean = (value ?? '').trim()
+  if (required && !clean) throw contentError(`falta ${label}.`)
+  if (length(clean) > max) throw contentError(`${label} admite como máximo ${max} caracteres.`)
+  return clean
+}
+
+function listField(value: unknown, label: string, max = Infinity): any[] {
+  if (value === undefined) return []
+  if (!Array.isArray(value) || value.length > max) {
+    const limit = max === Infinity ? '' : ` de como máximo ${max} elementos`
+    throw contentError(`${label} debe ser una lista${limit}.`)
+  }
+  return value
+}
+
+/** Las mismas reglas que PUT settings.php. */
+function readSettings(raw: unknown): Record<string, string | boolean> {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw contentError('ajustes debe ser un objeto.')
+  const settings: Record<string, string | boolean> = {}
+  for (const [key, value] of Object.entries(raw)) {
+    if (key === 'mostrar_tarifas') {
+      if (typeof value !== 'boolean') throw contentError('mostrar_tarifas debe ser true o false.')
+      settings[key] = value
+    } else if (key === 'metricas') {
+      const metrics = listField(value, 'metricas', 12).map((metric) => ({
+        etiqueta: textField(metric?.etiqueta, 'la etiqueta de metricas', 60, true),
+        valor: textField(metric?.valor, 'el valor de metricas', 20, true),
+      }))
+      settings[key] = JSON.stringify(metrics)
+    } else if (Object.hasOwn(SETTINGS, key)) {
+      const text = textField(value, key, SETTINGS[key]!)
+      if (text) {
+        if (key === 'correo' && !isEmail(text)) throw contentError('correo no es un correo válido.')
+        if ((key === 'whatsapp' || key === 'telefono') && !/^[0-9 +()-]+$/.test(text)) {
+          throw contentError(`${key}: solo dígitos, espacios y + ( ) -.`)
+        }
+        if (['instagram', 'facebook', 'tiktok'].includes(key) && !/^https?:\/\/[^\s<>"\\/?#][^\s<>"\\]*$/i.test(text)) {
+          throw contentError(`${key}: escribe la dirección completa, con http:// o https://.`)
+        }
+      }
+      settings[key] = text
+    } else {
+      throw contentError(`ajuste desconocido "${key}".`)
+    }
+  }
+  return settings
+}
+
 function readContent(input: string): Content {
   const file = join(input, 'contenido.json')
-  const raw = existsSync(file) ? JSON.parse(decodeText(readFileSync(file)).replace(/^﻿/, '')) : {}
-  const text = (value: unknown, label: string, max: number, required = false): string => {
-    const clean = String(value ?? '').trim()
-    if (required && !clean) throw new SeedError(`contenido.json: falta ${label}.`)
-    if (length(clean) > max) throw new SeedError(`contenido.json: ${label} admite como máximo ${max} caracteres.`)
-    return clean
-  }
+  const raw: any = existsSync(file) ? parseJson(readFileSync(file), 'contenido.json') : {}
   return {
-    categorias: (raw.categorias ?? []).map((name: unknown) => text(name, 'el nombre de una categoría', 80, true)),
-    servicios: (raw.servicios ?? []).map((service: any) => ({
-      nombre: text(service.nombre, 'el nombre de un servicio', 120, true),
-      descripcion: text(service.descripcion, 'la descripción de un servicio', 5000),
-      tarifa: text(service.tarifa, 'la tarifa de un servicio', 80),
+    categorias: listField(raw?.categorias, 'categorias').map((name) =>
+      textField(name, 'el nombre de una categoría', 80, true),
+    ),
+    servicios: listField(raw?.servicios, 'servicios').map((service) => ({
+      nombre: textField(service?.nombre, 'el nombre de un servicio', 120, true),
+      descripcion: textField(service?.descripcion, 'la descripción de un servicio', 5000),
+      tarifa: textField(service?.tarifa, 'la tarifa de un servicio', 80),
     })),
-    faqs: (raw.faqs ?? []).map((faq: any) => ({
-      pregunta: text(faq.pregunta, 'una pregunta', 255, true),
-      respuesta: text(faq.respuesta, 'una respuesta', 5000, true),
+    faqs: listField(raw?.faqs, 'faqs', 50).map((faq) => ({
+      pregunta: textField(faq?.pregunta, 'una pregunta de faqs', 255, true),
+      respuesta: textField(faq?.respuesta, 'una respuesta de faqs', 5000, true),
     })),
-    ajustes: raw.ajustes ?? {},
+    ajustes: readSettings(raw?.ajustes ?? {}),
   }
 }
 
@@ -371,29 +478,23 @@ function readContent(input: string): Content {
 
 const quote = (value: string) => `'${value.replaceAll('\\', '\\\\').replaceAll("'", "''").replaceAll('\0', '\\0')}'`
 
-/** INSERT que no hace nada si ya existe la fila: repetir la importación no duplica. */
+/** Se calcula una vez, antes de insertar: 1 solo si todavía no hay ningún perfil. */
+const EMPTY = '@instalacion_vacia = 1'
+
+/** INSERT que solo actúa en una instalación vacía y no repite filas ya creadas. */
 const insertMissing = (table: string, row: Record<string, string | number>, exists: string) =>
   `INSERT INTO ${table} (${Object.keys(row).join(', ')})\n` +
   `  SELECT ${Object.values(row).join(', ')} FROM DUAL\n` +
-  `  WHERE NOT EXISTS (SELECT 1 FROM ${table} WHERE ${exists});`
+  `  WHERE ${EMPTY} AND NOT EXISTS (SELECT 1 FROM ${table} WHERE ${exists});`
 
-function settingsSql(settings: Record<string, unknown>): string[] {
-  const set: string[] = []
-  for (const [key, value] of Object.entries(settings)) {
-    if (key in SETTINGS) {
-      const text = String(value ?? '')
-      if (length(text) > SETTINGS[key]!) throw new SeedError(`contenido.json: ${key} es demasiado largo.`)
-      set.push(`${key} = ${quote(text)}`)
-    } else if (key === 'mostrar_tarifas') {
-      set.push(`mostrar_tarifas = ${value === true ? 1 : 0}`)
-    } else if (key === 'metricas') {
-      set.push(`metricas = ${quote(JSON.stringify(value))}`)
-    } else {
-      throw new SeedError(`contenido.json: ajuste desconocido "${key}".`)
-    }
-  }
-  // Solo sobre una instalación sin configurar: no pisa lo editado en el panel.
-  return set.length ? [`UPDATE settings SET ${set.join(', ')}\n  WHERE id = 1 AND nombre_agencia = '';`] : []
+function settingsSql(settings: Content['ajustes']): string[] {
+  const set = Object.entries(settings).map(
+    ([key, value]) => `${key} = ${typeof value === 'boolean' ? Number(value) : quote(value)}`,
+  )
+  // Tampoco pisa una agencia ya configurada en el panel antes de importar.
+  return set.length
+    ? [`UPDATE settings SET ${set.join(', ')}\n  WHERE id = 1 AND nombre_agencia = '' AND ${EMPTY};`]
+    : []
 }
 
 function buildSql(profiles: Profile[], content: Content): string {
@@ -436,7 +537,7 @@ function buildSql(profiles: Profile[], content: Content): string {
       statements.push(
         'INSERT INTO talent_private (talent_id, telefono, email)\n' +
           `  SELECT id, ${quote(profile.telefono)}, ${quote(profile.email)} FROM talent WHERE codigo = ${codigo}\n` +
-          '  AND NOT EXISTS (SELECT 1 FROM talent_private p WHERE p.talent_id = talent.id);',
+          `  AND ${EMPTY} AND NOT EXISTS (SELECT 1 FROM talent_private p WHERE p.talent_id = talent.id);`,
       )
     }
     if (profile.fotos.length) {
@@ -446,7 +547,7 @@ function buildSql(profiles: Profile[], content: Content): string {
       statements.push(
         'INSERT INTO photos (talent_id, archivo, principal, orden)\n' +
           `  SELECT t.id, f.archivo, f.principal, f.orden FROM talent t JOIN (\n    ${rows}\n  ) f\n` +
-          `  WHERE t.codigo = ${codigo} AND NOT EXISTS (SELECT 1 FROM photos p WHERE p.talent_id = t.id);`,
+          `  WHERE t.codigo = ${codigo} AND ${EMPTY} AND NOT EXISTS (SELECT 1 FROM photos p WHERE p.talent_id = t.id);`,
       )
     }
   }
@@ -470,11 +571,13 @@ function buildSql(profiles: Profile[], content: Content): string {
   statements.push(...settingsSql(content.ajustes))
 
   return [
-    '-- Generado por `npm run seed`. Importar después de schema.sql.',
+    '-- Generado por `npm run seed`. Solo para una instalación vacía (después de schema.sql):',
+    '-- si ya hay algún perfil, importarlo no cambia nada.',
     '-- Contiene datos de contacto: no subir a Git.',
     'SET NAMES utf8mb4;',
     "SET SESSION sql_mode = 'STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION';",
     'START TRANSACTION;',
+    'SET @instalacion_vacia := (SELECT COUNT(*) = 0 FROM talent);',
     ...statements,
     'COMMIT;',
     '',

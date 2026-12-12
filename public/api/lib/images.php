@@ -52,8 +52,10 @@ function protect_uploads(string $root): void
 /**
  * Guarda la imagen en $destDir como WebP, derecha según su EXIF y con el lado
  * mayor de 1600 px como máximo. Devuelve el nombre del archivo (aleatorio).
+ * $beforeWrite lo recibe antes de crearlo: un error fatal justo al escribir no
+ * llega a devolverlo.
  */
-function save_image(string $tmpPath, string $destDir): string
+function save_image(string $tmpPath, string $destDir, ?callable $beforeWrite = null): string
 {
     if (filesize($tmpPath) > MAX_IMAGE_BYTES) {
         throw new ImageError('La imagen supera los 8 MB.', 413);
@@ -100,6 +102,9 @@ function save_image(string $tmpPath, string $destDir): string
 
     make_dir($destDir);
     $name = bin2hex(random_bytes(16)) . '.webp';
+    if ($beforeWrite) {
+        $beforeWrite($name);
+    }
     if (!imagewebp($image, "$destDir/$name", 82)) {
         throw new RuntimeException("No se pudo guardar la imagen en $destDir");
     }

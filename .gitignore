@@ -11,3 +11,9 @@ public/api/config.php
 database/seed.sql
 client-assets/*
 !client-assets/ejemplo/
+# Hojas de datos sueltas en cualquier carpeta, salvo el ejemplo y las pruebas.
+*.csv
+*.xls
+*.xlsx
+!client-assets/ejemplo/**
+!tests/**

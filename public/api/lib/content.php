@@ -178,8 +178,10 @@ function reorder(string $table): never
 /** true si el error es por repetir la clave única $key (nombre del índice). */
 function is_duplicate(PDOException $e, string $key): bool
 {
-    // Entre comillas: el valor repetido, que también va en el mensaje, no cuenta.
-    return ($e->errorInfo[1] ?? 0) === 1062 && str_ends_with($e->getMessage(), "'$key'");
+    // Al final del mensaje, para que el valor repetido no cuente. MariaDB nombra
+    // el índice 'uq_x'; MySQL 8, 'tabla.uq_x'.
+    return ($e->errorInfo[1] ?? 0) === 1062
+        && preg_match("/'(\\w+\\.)?" . preg_quote($key, '/') . "'$/", $e->getMessage()) === 1;
 }
 
 /* Slugs (scripts/seed-from-assets.ts aplica la misma regla) */
@@ -200,22 +202,36 @@ function slugify(string $text, string $fallback): string
     return rtrim(substr($slug, 0, 90), '-') ?: $fallback;
 }
 
-/** Inserta con un slug libre derivado de $name (-2, -3...). */
+/** Inserta con un slug libre derivado de $name (-2, -3...). Llamar dentro de retry_on_slug(). */
 function insert_with_slug(string $table, string $name, string $fallback, array $fields): int
 {
     $base = slugify($name, $fallback);
+    $taken = array_flip(
+        run("SELECT slug FROM $table WHERE slug = ? OR slug LIKE ?", [$base, "$base-%"])->fetchAll(PDO::FETCH_COLUMN)
+    );
+    for ($slug = $base, $n = 2; isset($taken[$slug]); $n++) {
+        $slug = "$base-$n";
+    }
+    return insert_row($table, ['slug' => $slug] + $fields);
+}
+
+/**
+ * Ejecuta $work en una transacción y la repite entera si otra petición tomó el
+ * mismo slug: dentro de la misma no se vería la fila nueva.
+ */
+function retry_on_slug(string $table, callable $work): mixed
+{
     for ($try = 1; ; $try++) {
-        $taken = array_flip(
-            run("SELECT slug FROM $table WHERE slug = ? OR slug LIKE ?", [$base, "$base-%"])->fetchAll(PDO::FETCH_COLUMN)
-        );
-        for ($slug = $base, $n = 2; isset($taken[$slug]); $n++) {
-            $slug = "$base-$n";
-        }
+        db()->beginTransaction();
         try {
-            return insert_row($table, ['slug' => $slug] + $fields);
+            $result = $work();
+            db()->commit();
+            return $result;
         } catch (PDOException $e) {
-            // Otra petición tomó el mismo slug entre la consulta y la inserción.
-            if ($try >= 3 || !is_duplicate($e, "uq_{$table}_slug")) {
+            db()->rollBack();
+            // 1020 y 1213: MariaDB detectó el cruce antes de llegar a la clave única.
+            $crossed = is_duplicate($e, "uq_{$table}_slug") || in_array($e->errorInfo[1] ?? 0, [1020, 1213], true);
+            if ($try >= 3 || !$crossed) {
                 throw $e;
             }
         }

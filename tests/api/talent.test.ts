@@ -1,3 +1,4 @@
+import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -17,6 +18,17 @@ beforeEach(async () => {
 afterAll(() => api?.stop())
 
 const visitor = () => api.client()
+
+const WINDOWS_MARIADB = 'C:/Program Files/MariaDB 11.8/bin/mariadb.exe'
+const MARIADB = process.env.MARIADB_BIN || (existsSync(WINDOWS_MARIADB) ? WINDOWS_MARIADB : 'mariadb')
+const MARIADB_ARGS = [
+  '--protocol=tcp',
+  `--host=${process.env.TEST_DB_HOST || '127.0.0.1'}`,
+  `--port=${process.env.TEST_DB_PORT || 3307}`,
+  `--user=${process.env.TEST_DB_USER || 'root'}`,
+  `--password=${process.env.TEST_DB_PASS || ''}`,
+  process.env.TEST_DB_NAME || 'talento_test',
+]
 
 async function create(input: Record<string, unknown>) {
   const response = await admin.post('talent.php', input)
@@ -139,6 +151,34 @@ describe('alta y edición', () => {
     const renamed = await admin.put(`talent.php?id=${first.id}`, { nombre: 'Otra Persona' })
     expect(renamed.data).toMatchObject({ nombre: 'Otra Persona', slug: 'ana-mora' })
     expect((await create({ codigo: 'D', nombre: '李' })).slug).toBe('perfil')
+  })
+
+  it('si otra escritura toma el slug a la vez, repite la transacción y usa el siguiente', async () => {
+    // Otra conexión inserta "ana-mora" y tarda en confirmar: el alta no la ve al
+    // elegir slug y choca al insertar.
+    const other = spawn(MARIADB, [...MARIADB_ARGS, '--unbuffered', '--skip-column-names', '--batch'])
+    const done = new Promise((resolve) => other.once('exit', resolve))
+    const inserted = new Promise((resolve) => other.stdout.once('data', resolve))
+    other.stdin.end(
+      "BEGIN; INSERT INTO talent (codigo, slug, nombre) VALUES ('X', 'ana-mora', 'Ana Mora');" +
+        "SELECT 'listo'; DO SLEEP(2); COMMIT;",
+    )
+    await inserted
+    const response = await admin.post('talent.php', { codigo: 'A', nombre: 'Ana Mora' })
+    await done
+    expect(response.status, response.text).toBe(201)
+    expect(response.data.slug).toBe('ana-mora-2')
+  })
+
+  it('reconoce la clave repetida con el formato de MariaDB y el de MySQL 8', () => {
+    const code = `
+      require 'public/api/lib/content.php';
+      foreach (['uq_t_slug', 'talent.uq_t_slug', 'talent.otra', 'x_uq_t_slug'] as $key) {
+        $e = new PDOException("Duplicate entry 'a.uq_t_slug' for key '$key'");
+        $e->errorInfo = ['23000', 1062, ''];
+        echo (int) is_duplicate($e, 'uq_t_slug');
+      }`
+    expect(execFileSync(process.env.PHP_BIN || 'php', ['-r', code], { encoding: 'utf8' })).toBe('1100')
   })
 
   it('codigo repetido da 409, sin distinguir mayúsculas, y no crea nada', async () => {

@@ -40,9 +40,11 @@ dispatch(
     },
     create: function (): never {
         $fields = category_fields(true);
-        $fields['orden'] = next_order('categories');
         try {
-            $id = insert_with_slug('categories', $fields['nombre'], 'categoria', $fields);
+            $id = retry_on_slug('categories', function () use ($fields): int {
+                $fields['orden'] = next_order('categories');
+                return insert_with_slug('categories', $fields['nombre'], 'categoria', $fields);
+            });
         } catch (PDOException $e) {
             duplicate_name($e);
         }

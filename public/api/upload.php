@@ -4,6 +4,16 @@
 // Antes que nada: aquí queda el aviso de PHP si descartó archivos al arrancar.
 $startupWarning = error_get_last()['message'] ?? '';
 
+// Archivos guardados que la base aún no registra. Un error fatal (tiempo o memoria)
+// no pasa por catch; esta limpieza se registra la primera porque el manejador de
+// errores termina con exit y ya no correrían las siguientes.
+$pending = new ArrayObject();
+register_shutdown_function(function () use ($pending): void {
+    foreach ($pending as $path) {
+        delete_upload($path);
+    }
+});
+
 require __DIR__ . '/lib/content.php';
 require __DIR__ . '/lib/images.php';
 
@@ -41,7 +51,7 @@ function check_upload(array $file): void
     };
 }
 
-function upload_images(string $startupWarning): never
+function upload_images(string $startupWarning, ArrayObject $pending): never
 {
     // Con un cuerpo mayor que post_max_size, $_POST y $_FILES llegan vacíos.
     $limit = ini_bytes(ini_get('post_max_size'));
@@ -79,24 +89,24 @@ function upload_images(string $startupWarning): never
     }
     array_map(check_upload(...), $files);
 
-    // O se guardan todas o ninguna.
-    $saved = [];
-    try {
-        protect_uploads(uploads_dir());
-        foreach ($files as $file) {
-            try {
-                $saved[] = $folder . '/' . save_image($file['path'], uploads_dir() . '/' . $folder);
-            } catch (ImageError $e) {
-                array_map(delete_upload(...), $saved);
-                fail($file['name'] . ': ' . $e->getMessage(), $e->getCode());
-            }
+    // O se guardan todas o ninguna: lo que quede en $pending al salir se borra.
+    protect_uploads(uploads_dir());
+    foreach ($files as $file) {
+        try {
+            save_image(
+                $file['path'],
+                uploads_dir() . '/' . $folder,
+                function (string $name) use ($pending, $folder): void {
+                    $pending[] = "$folder/$name";
+                }
+            );
+        } catch (ImageError $e) {
+            fail($file['name'] . ': ' . $e->getMessage(), $e->getCode());
         }
-        $target === 'talent' ? add_photos($id, $saved) : replace_image($target, $id, $saved[0]);
-    } catch (Throwable $e) {
-        array_map(delete_upload(...), $saved);
-        throw $e;
     }
-    // La respuesta va fuera del try: ya confirmado, un error no debe borrar archivos.
+    $saved = $pending->getArrayCopy();
+    $target === 'talent' ? add_photos($id, $saved) : replace_image($target, $id, $saved[0]);
+    $pending->exchangeArray([]); // Ya confirmados en la base.
     match ($target) {
         'talent' => photo_list($id, 201),
         'service' => json_out(service_shape(find_row('services', $id)), 201),
@@ -197,6 +207,6 @@ require_admin();
 match (true) {
     $action === 'order' => order_photos(),
     $action === 'primary' => set_primary(valid_id($_GET['id'] ?? null)),
-    $method === 'POST' => upload_images($startupWarning),
+    $method === 'POST' => upload_images($startupWarning, $pending),
     default => delete_photo(valid_id($_GET['id'] ?? null)),
 };

@@ -79,6 +79,14 @@ describe('lectura de CSV', () => {
     ])
   })
 
+  it('una comilla sin cerrar es un error con el número de línea', () => {
+    expect(() => parseCsv('codigo;nombre\nA1;Ana\nA2;"Bea\nA3;Cris\n')).toThrow(/línea 3/i)
+    const run = seed(folder({ 'talento.csv': 'codigo;nombre\nA1;"Ana\n' }))
+    expect(run.status).not.toBe(0)
+    expect(run.output).toMatch(/línea 2.*comillas/i)
+    expect(run.written).toBe(false)
+  })
+
   it('detecta la coma y el tabulador como separadores', () => {
     expect(parseCsv('a,b\n"1,5",2')).toEqual([['a', 'b'], ['1,5', '2']])
     expect(parseCsv('a\tb\n1\t2\n')).toEqual([['a', 'b'], ['1', '2']])
@@ -165,6 +173,96 @@ describe('otros formatos', () => {
   })
 })
 
+/** .xlsx de una hoja con los xml de filas, textos y estilos indicados. */
+const book = (rows: string, strings: string[] = [], styles = '') =>
+  zip({
+    'xl/workbook.xml': '<workbook><sheets><sheet name="H" sheetId="1" r:id="rId1"/></sheets></workbook>',
+    'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+    'xl/sharedStrings.xml': `<sst>${strings.map((text) => `<si><t>${text}</t></si>`).join('')}</sst>`,
+    'xl/styles.xml': styles,
+    'xl/worksheets/sheet1.xml': `<worksheet><sheetData>${rows}</sheetData></worksheet>`,
+  })
+
+const inline = (ref: string, text: string) => `<c r="${ref}" t="inlineStr"><is><t>${text}</t></is></c>`
+
+describe('rarezas de Excel', () => {
+  it('decodifica _x000D_ y trata #N/A como vacío', () => {
+    const file = book(
+      `<row r="1">${inline('A1', 'x')}</row>` +
+        `<row r="2"><c r="A2" t="s"><v>0</v></c><c r="B2" t="e"><v>#N/A</v></c>${inline('C2', 'a_x005F_x000D_b')}</row>`,
+      ['uno_x000D_\ndos_x0009_tres'],
+    )
+    expect(readXlsx(file)[1]).toEqual(['uno\ndos\ttres', '', 'a_x000D_b'])
+  })
+
+  it('#N/A escrito en la celda también queda vacío', async () => {
+    load(folder({ 'talento.csv': `${HEADER}\nA1;Ana;#N/A;#N/A;#N/A;#N/A;;#N/A\n` }))
+    expect(await talent()).toMatchObject([{ categoria_id: null, ciudad: '', estatura: null, contacto: { email: '' } }])
+  })
+
+  it('un código numérico sigue casando con su carpeta de fotos', async () => {
+    const file = book(
+      `<row r="1">${inline('A1', 'codigo')}${inline('B1', 'nombre')}</row>` +
+        `<row r="2"><c r="A2"><v>101.0</v></c>${inline('B2', 'Ana')}</row>` +
+        `<row r="3"><c r="A3" s="1"><v>7</v></c>${inline('B3', 'Bea')}</row>`,
+      [],
+      '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="000"/></numFmts>' +
+        '<cellStyleXfs><xf numFmtId="0"/></cellStyleXfs><cellXfs><xf numFmtId="0"/><xf numFmtId="164"/></cellXfs></styleSheet>',
+    )
+    load(folder({ 'talento.xlsx': file, 'fotos/101/1.png': png, 'fotos/007/1.png': png }))
+    const list = await talent()
+    expect(list.map((t) => [t.codigo, t.fotos.length])).toEqual([['101', 1], ['007', 1]])
+  })
+
+  it.each([
+    ['no es un ZIP', Buffer.from('esto no es un excel')],
+    ['cortado', xlsx().subarray(0, 200)],
+    ['con los datos comprimidos rotos', Buffer.from(xlsx()).fill(0xaa, 40, 90)],
+    ['sin la hoja', zip({ 'xl/workbook.xml': '<workbook/>' })],
+    ['con directorio falso', Buffer.concat([Buffer.alloc(10), Buffer.from([0x50, 0x4b, 0x05, 0x06]), Buffer.alloc(3)])],
+  ])('un .xlsx dañado (%s) da un error claro', (_name, file) => {
+    const run = seed(folder({ 'talento.xlsx': file }))
+    expect(run.status).not.toBe(0)
+    expect(run.output).toMatch(/xlsx.*(dañado|no es válido)/i)
+    expect(run.output).not.toMatch(/\bat \w|node:/)
+  })
+})
+
+describe('contenido.json', () => {
+  const metric = { etiqueta: 'a', valor: '1' }
+
+  it.each([
+    ['instagram', { instagram: 'instagram.com/x' }],
+    ['facebook', { facebook: 'javascript:alert(1)' }],
+    ['tiktok', { tiktok: 'https://a b' }],
+    ['correo', { correo: 'a..b@example.com' }],
+    ['whatsapp', { whatsapp: '300abc' }],
+    ['telefono', { telefono: '1'.repeat(31) }],
+    ['nombre_agencia', { nombre_agencia: 5 }],
+    ['mostrar_tarifas', { mostrar_tarifas: 'si' }],
+    ['metricas', { metricas: metric }],
+    ['metricas', { metricas: Array(13).fill(metric) }],
+    ['metricas', { metricas: [{ etiqueta: 'a' }] }],
+    ['metricas', { metricas: [{ etiqueta: 'a', valor: 'x'.repeat(21) }] }],
+    ['metricas', { metricas: ['a'] }],
+  ])('valida %s como la API: %j', (field, ajustes) => {
+    const run = seed(folder({ 'talento.csv': HEADER, 'contenido.json': JSON.stringify({ ajustes }) }))
+    expect(run.status).not.toBe(0)
+    expect(run.output).toContain(field)
+    expect(run.written).toBe(false)
+  })
+
+  it.each([
+    ['{', /contenido\.json/],
+    [JSON.stringify({ servicios: {} }), /servicios/],
+    [JSON.stringify({ faqs: Array(51).fill({ pregunta: 'a', respuesta: 'b' }) }), /faqs/],
+  ])('rechaza %s con un mensaje', (content, message) => {
+    const run = seed(folder({ 'talento.csv': HEADER, 'contenido.json': content }))
+    expect(run.status).not.toBe(0)
+    expect(run.output).toMatch(message)
+  })
+})
+
 describe('seed.sql', () => {
   const tricky = `O'Brien \\ "<b>"; -- ñ`
 
@@ -202,6 +300,35 @@ describe('seed.sql', () => {
       expect(existsSync(join(run.uploads, photo.archivo))).toBe(true)
     }
     expect(existsSync(join(run.uploads, '.htaccess'))).toBe(true)
+  })
+
+  const snapshot = () =>
+    ['categories', 'talent', 'talent_private', 'photos', 'services', 'faqs', 'settings'].map((table) =>
+      api.sql(`SELECT * FROM ${table}`),
+    )
+
+  it('solo carga una instalación vacía: con perfiles, reimportar no cambia nada', () => {
+    const input = folder({
+      'talento.csv': `${HEADER}\nA1;Ana;Edecanes;;;;1;\nA2;Bea;Pasarela;;;;2;\n`,
+      'contenido.json': JSON.stringify({
+        servicios: [{ nombre: 'VIP' }],
+        faqs: [{ pregunta: '¿Sí?', respuesta: 'Sí' }],
+        ajustes: { nombre_agencia: 'Ejemplo' },
+      }),
+      'fotos/A1/1.png': png,
+      'fotos/A2/1.png': png,
+    })
+    const run = load(input)
+    expect(run.sql()).toMatch(/^--.*instalación vacía/im)
+    // El panel edita y borra; hasta el nombre de la agencia vuelve a estar vacío.
+    api.sql(
+      "DELETE FROM talent WHERE codigo = 'A2'; DELETE FROM services; DELETE FROM faqs;" +
+        "DELETE FROM photos; DELETE FROM talent_private; DELETE FROM categories WHERE nombre = 'Pasarela';" +
+        "UPDATE settings SET nombre_agencia = '', correo = 'otro@example.com'",
+    )
+    const before = snapshot()
+    api.sql(run.sql())
+    expect(snapshot()).toEqual(before)
   })
 
   it('importarlo dos veces no duplica nada ni pisa ajustes ya editados', () => {

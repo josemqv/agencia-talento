@@ -142,18 +142,19 @@ dispatch(
         $fields = ['codigo' => $codigo] + talent_fields(true);
         $contact = contact_fields();
 
-        db()->beginTransaction();
-        $fields['orden'] = next_order('talent');
         try {
-            $id = insert_with_slug('talent', $fields['nombre'], 'perfil', $fields);
+            $id = retry_on_slug('talent', function () use ($fields, $contact): int {
+                $fields['orden'] = next_order('talent');
+                $id = insert_with_slug('talent', $fields['nombre'], 'perfil', $fields);
+                save_contact($id, $contact);
+                return $id;
+            });
         } catch (PDOException $e) {
             if (is_duplicate($e, 'uq_talent_codigo')) {
                 fail('Ya existe un perfil con ese código.', 409);
             }
             throw $e;
         }
-        save_contact($id, $contact);
-        db()->commit();
         talent_saved($id, 201);
     },
     update: function (int $id): never {

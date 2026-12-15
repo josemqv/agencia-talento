@@ -17,6 +17,15 @@ const initial = (t?: Talent) => ({
   provincia: t?.provincia ?? '',
   idiomas: t?.idiomas ?? '',
   medidas: t?.medidas ?? '',
+  genero: t?.genero ?? '',
+  talla: t?.talla ?? '',
+  calzado: t?.calzado ?? '',
+  ojos: t?.ojos ?? '',
+  cabello: t?.cabello ?? '',
+  especialidades: t?.especialidades ?? '',
+  experiencia: t?.experiencia ?? '',
+  viaja: t?.viaja ?? false,
+  destacado: t?.destacado ?? false,
   descripcion: t?.descripcion ?? '',
   tarifa: t?.tarifa ?? '',
   visible: t?.visible ?? true,
@@ -108,7 +117,31 @@ function Form({ talent, categories }: { talent?: Talent; categories: Category[] 
         />
         <TextField label="Provincia" value={values.provincia} onChange={set('provincia')} maxLength={40} />
         <TextField label="Idiomas" hint="Separados por comas: Español, Inglés." value={values.idiomas} onChange={set('idiomas')} maxLength={120} />
-        <TextField label="Medidas o talla" value={values.medidas} onChange={set('medidas')} maxLength={80} />
+        <Field label="Género">
+          {(field) => (
+            <select {...field} className={INPUT} value={values.genero} onChange={(e) => set('genero')(e.target.value)}>
+              <option value="">Sin indicar</option>
+              {['Femenino', 'Masculino', 'No binario'].map((g) => (
+                <option key={g}>{g}</option>
+              ))}
+              {values.genero && !['Femenino', 'Masculino', 'No binario'].includes(values.genero) && <option>{values.genero}</option>}
+            </select>
+          )}
+        </Field>
+        <TextField label="Medidas" hint="Por ejemplo 84-62-90." value={values.medidas} onChange={set('medidas')} maxLength={80} />
+        <TextField label="Talla" value={values.talla} onChange={set('talla')} maxLength={20} />
+        <TextField label="Calzado" value={values.calzado} onChange={set('calzado')} maxLength={20} />
+        <TextField label="Ojos" value={values.ojos} onChange={set('ojos')} maxLength={40} />
+        <TextField label="Cabello" value={values.cabello} onChange={set('cabello')} maxLength={40} />
+        <div className="sm:col-span-2">
+          <TextField
+            label="Especialidades"
+            hint="Separadas por comas: Pasarela, Protocolo, Stands. Sirven para el filtro del catálogo."
+            value={values.especialidades}
+            onChange={set('especialidades')}
+            maxLength={255}
+          />
+        </div>
         <TextField
           label="Tarifa"
           hint="Solo se ve en la web si activas las tarifas en Ajustes."
@@ -119,7 +152,12 @@ function Form({ talent, categories }: { talent?: Talent; categories: Category[] 
         <div className="sm:col-span-2">
           <TextArea label="Descripción" value={values.descripcion} onChange={set('descripcion')} maxLength={5000} />
         </div>
+        <div className="sm:col-span-2">
+          <TextArea label="Experiencia" value={values.experiencia} onChange={set('experiencia')} maxLength={5000} rows={3} />
+        </div>
         <Checkbox label="Visible en la web" checked={values.visible} onChange={set('visible')} />
+        <Checkbox label="Destacado en la portada" checked={values.destacado} onChange={set('destacado')} />
+        <Checkbox label="Disponible para viajar" checked={values.viaja} onChange={set('viaja')} />
       </fieldset>
 
       <fieldset className={`${PANEL} grid gap-4 sm:grid-cols-2`}>

@@ -210,6 +210,15 @@ describe('formulario de perfil', () => {
       provincia: '',
       idiomas: '',
       medidas: '',
+      genero: '',
+      talla: '',
+      calzado: '',
+      ojos: '',
+      cabello: '',
+      especialidades: '',
+      experiencia: '',
+      viaja: false,
+      destacado: false,
       descripcion: '',
       tarifa: '',
       visible: true,
@@ -397,5 +406,41 @@ describe('servicios, categorías, ajustes y contraseña', () => {
       current: 'actual-larga',
       password: 'nueva-muy-larga',
     })
+  })
+})
+
+describe('importador de perfiles', () => {
+  it('crea los nuevos, actualiza los existentes y crea las categorías que faltan', async () => {
+    const api = mockApi({
+      ...base,
+      'POST categories.php': { id: 9, nombre: 'Protocolo', slug: 'protocolo', orden: 3, visible: true },
+      'POST talent.php': { ...adminLuis, id: 3, codigo: 'PR-01', fotos: [{ id: 1 }] },
+      'PUT talent.php?id=1': { ...adminAna, fotos: [{ id: 1 }] },
+    })
+    at('/admin/importar')
+    const csv = 'codigo;nombre;categoria;estatura;destacado\nED-01;Ana Mora;Edecanes;;sí\nPR-01;Eva Luz;Protocolo;168;no\n'
+    const file = new File([csv], 'talento.csv', { type: 'text/csv' })
+    await user().upload(await screen.findByLabelText('Elegir archivo'), file)
+
+    expect(await screen.findByText('1 perfiles nuevos')).toBeInTheDocument()
+    expect(screen.getByText('Categorías nuevas: Protocolo')).toBeInTheDocument()
+    await user().click(screen.getByRole('button', { name: 'Importar 2 perfiles' }))
+
+    expect(await screen.findByText(/1 perfiles nuevos, 1 actualizados/)).toBeInTheDocument()
+    expect(api.find('POST', 'categories.php')[0].body).toEqual({ nombre: 'Protocolo' })
+    expect(api.find('POST', 'talent.php')[0].body).toMatchObject({ codigo: 'PR-01', categoria_id: 9, estatura: 168 })
+    // Al actualizar, las celdas vacías no borran datos.
+    const update = api.find('PUT', 'talent.php?id=1')[0].body as Record<string, unknown>
+    expect(update).toMatchObject({ nombre: 'Ana Mora', categoria_id: 1, destacado: true })
+    expect(update).not.toHaveProperty('estatura')
+    expect(update).not.toHaveProperty('codigo')
+  })
+
+  it('muestra los errores de la hoja con su fila', async () => {
+    mockApi(base)
+    at('/admin/importar')
+    const file = new File(['codigo,nombre\nED 01,Ana\n'], 'malo.csv', { type: 'text/csv' })
+    await user().upload(await screen.findByLabelText('Elegir archivo'), file)
+    expect(await screen.findByText(/Fila 2: código "ED 01" no válido/)).toBeInTheDocument()
   })
 })

@@ -149,7 +149,7 @@ function Form({ settings }: { settings: SiteSettings }) {
       {imageSection(
         'hero_imagen',
         'Foto de portada',
-        'Foto vertical a pantalla completa en la portada (mejor de 1600 px de alto o más). Sin foto se usa la de un perfil destacado. Se guarda al elegirla.',
+        'Foto vertical a pantalla completa en la portada (mejor de 1600 px de alto o más). Sin foto se usa la primera de Eventos. Se guarda al elegirla.',
         'Foto',
       )}
 

@@ -11,6 +11,7 @@ import Password from './Password'
 import Services from './Services'
 import Settings from './Settings'
 import Setup from './Setup'
+import Importer from './Importer'
 import TalentForm from './TalentForm'
 import TalentList from './TalentList'
 import { focusById, PAGE_TITLE_ID } from './ui'
@@ -81,6 +82,7 @@ export default function AdminApp() {
         <Routes>
           <Route element={<Layout onLogout={() => setStatus('login')} />}>
             <Route index element={<TalentList />} />
+            <Route path="importar" element={<Importer />} />
             <Route path="talento/nuevo" element={<TalentForm />} />
             <Route path="talento/:id" element={<TalentForm />} />
             <Route path="servicios" element={<Services />} />

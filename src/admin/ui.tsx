@@ -125,20 +125,32 @@ export function Success({ children }: { children: ReactNode }) {
 }
 
 /** Interruptor visible/oculto. El texto es fijo para que coincida con su nombre accesible. */
-export function VisibleSwitch({ name, checked, onToggle }: { name: string; checked: boolean; onToggle: () => void }) {
+export function VisibleSwitch({
+  name,
+  checked,
+  onToggle,
+  label = 'Visible',
+  description = 'Visible en la web',
+}: {
+  name: string
+  checked: boolean
+  onToggle: () => void
+  label?: string
+  description?: string
+}) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
-      aria-label={`Visible en la web: ${name}`}
+      aria-label={`${description}: ${name}`}
       onClick={onToggle}
       className="group flex min-h-11 items-center gap-2 text-sm font-semibold"
     >
       <span className="flex h-7 w-12 items-center rounded-full bg-piedra p-1 group-aria-checked:justify-end group-aria-checked:bg-tinta">
         <span className="size-5 rounded-full bg-white" />
       </span>
-      <span>Visible</span>
+      <span>{label}</span>
     </button>
   )
 }

@@ -24,6 +24,14 @@ import { useUnsavedWarning } from './unsaved'
 import { uploadImage } from './upload'
 import { useAdminList } from './useAdminList'
 
+const toApi = <T extends { inclusiones: string }>(values: T) => ({
+  ...values,
+  inclusiones: values.inclusiones
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean),
+})
+
 interface FormProps {
   service?: Service
   notice: string
@@ -37,6 +45,8 @@ function ServiceForm({ service, notice, onSaved, onClose, onDirty }: FormProps) 
     nombre: service?.nombre ?? '',
     descripcion: service?.descripcion ?? '',
     tarifa: service?.tarifa ?? '',
+    /** Una por línea en el formulario; la API recibe una lista. */
+    inclusiones: (service?.inclusiones ?? []).join('\n'),
     visible: service?.visible ?? true,
   }))
   const [baseline, setBaseline] = useState(values)
@@ -83,12 +93,12 @@ function ServiceForm({ service, notice, onSaved, onClose, onDirty }: FormProps) 
     event.preventDefault()
     void run(async () => {
       if (service) {
-        const updated = await apiSend<Service>('PUT', `services.php?id=${service.id}`, values)
+        const updated = await apiSend<Service>('PUT', `services.php?id=${service.id}`, toApi(values))
         setBaseline(values)
         onSaved(updated, false)
         setSaved('Cambios guardados.')
       } else {
-        onSaved(await apiSend<Service>('POST', 'services.php', values), true)
+        onSaved(await apiSend<Service>('POST', 'services.php', toApi(values)), true)
       }
     })
   }
@@ -104,6 +114,13 @@ function ServiceForm({ service, notice, onSaved, onClose, onDirty }: FormProps) 
       <form onSubmit={submit} className="grid gap-4">
         <TextField label="Nombre del servicio" value={values.nombre} onChange={set('nombre')} required maxLength={120} autoFocus />
         <TextArea label="Descripción" value={values.descripcion} onChange={set('descripcion')} maxLength={5000} />
+        <TextArea
+          label="Qué incluye"
+          hint="Una por línea, hasta 12. Por ejemplo: Capacitación de marca."
+          value={values.inclusiones}
+          onChange={set('inclusiones')}
+          rows={4}
+        />
         <TextField
           label="Tarifa"
           hint="Solo se ve en la web si activas las tarifas en Ajustes."

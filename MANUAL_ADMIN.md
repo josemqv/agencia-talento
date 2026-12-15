@@ -51,11 +51,13 @@ Pulsa **Guardar cambios**. Si sales con cambios sin guardar, el panel te avisa.
 Después de crear el perfil aparece la sección de fotos:
 
 - **Añadir fotos**: puedes elegir varias a la vez (JPG, PNG o WebP, máximo
-  8 MB cada una). Se comprimen y redimensionan solas.
+  8 MB cada una). Se comprimen y redimensionan solas. En computadora también
+  puedes **arrastrarlas** desde una carpeta y soltarlas sobre la sección Fotos.
 - **Hacer principal**: la foto de portada del perfil (la de la tarjeta del
   catálogo y la de la vista previa al compartir por WhatsApp).
-- **Mover antes / después**: el orden del book. La segunda foto es la que se
-  ve al pasar el cursor sobre la tarjeta.
+- **Mover antes / después**, o arrastrar una miniatura y soltarla sobre otra:
+  el orden del book. La segunda foto es la que se ve al pasar el cursor sobre
+  la tarjeta.
 - **Eliminar** una foto la borra del sitio.
 
 Consejo: usa fotos verticales (3:4), de al menos 1200 px de alto y con la cara en
@@ -106,22 +108,25 @@ categorías visibles aparecen en la barra inferior de la portada.
 
 ## Ajustes
 
-Menú **Ajustes**. El logo y la foto de portada se guardan al elegirlos; el resto
-se guarda con **Guardar cambios** al final.
+Menú **Ajustes** (dirección `/admin/configuracion`). Está dividido en cuatro
+pestañas: **Identidad y contacto**, **Portada y cifras**, **Preguntas y legales** y
+**SEO, analítica y respaldo**. El logo y la foto de portada se guardan al elegirlos;
+el resto se guarda con **Guardar cambios**, que guarda las cuatro pestañas a la vez.
+Si falta un dato obligatorio en otra pestaña, el panel la abre y lo señala.
 
-| Sección | Qué cambia |
+| Pestaña y sección | Qué cambia |
 |---|---|
-| Logo | Sin logo se muestra el nombre de la agencia en letra elegante. |
-| Foto de portada | Foto vertical a pantalla completa en la portada. Sin ella se usa la primera foto de Eventos. |
-| Agencia y contacto | Nombre, **WhatsApp de cotizaciones** (con código de país, por ejemplo `+52 55 1234 5678`), correo, teléfono y dirección. Sin WhatsApp no aparece el botón flotante ni el envío por WhatsApp; sin correo, el envío por correo. |
-| Redes sociales | Instagram, Facebook, TikTok (dirección completa con `https://`). Las vacías no se muestran. |
-| Textos de la web | Título y texto de portada (las palabras entre `*asteriscos*` salen en cursiva), «Sobre nosotros» y sectores atendidos (separados por comas, salen en la cinta de la portada). |
-| Cifras destacadas | Por ejemplo «300» y «Eventos atendidos». |
-| Preguntas frecuentes | Se muestran en la portada y Google las lee como FAQ. |
-| Textos legales | Aviso de privacidad y términos (páginas enlazadas en el pie). |
-| Buscadores y analítica | Título y descripción para Google; identificador de **Google Analytics 4** (`G-...`) o **Tag Manager** (`GTM-...`) y de **Meta Pixel** (solo números). Con estos datos, el código se instala solo en la web. |
-| Tarifas | Si se muestran o no las tarifas en la web (por defecto no). |
-| Respaldo | Botón **Descargar respaldo completo**: ver abajo. |
+| Identidad · Logo | Sin logo se muestra el nombre de la agencia en letra elegante. |
+| Portada · Foto de portada | Foto vertical a pantalla completa en la portada. Sin ella se usa la primera foto de Eventos. |
+| Identidad · Agencia y contacto | Nombre, **WhatsApp de cotizaciones** (con código de país, por ejemplo `+52 55 1234 5678`), correo, teléfono y dirección. Sin WhatsApp no aparece el botón flotante ni el envío por WhatsApp; sin correo, el envío por correo. |
+| Identidad · Redes sociales | Instagram, Facebook, TikTok (dirección completa con `https://`). Las vacías no se muestran. |
+| Portada · Textos de la web | Título y texto de portada (las palabras entre `*asteriscos*` salen en cursiva), «Sobre nosotros» y sectores atendidos (separados por comas, salen en la cinta de la portada). |
+| Portada · Cifras destacadas | Por ejemplo «300» y «Eventos atendidos». |
+| Preguntas y legales · Preguntas frecuentes | Se muestran en la portada y Google las lee como FAQ. |
+| Preguntas y legales · Textos legales | Aviso de privacidad y términos (páginas enlazadas en el pie). |
+| SEO · Buscadores y analítica | Título y descripción para Google; identificador de **Google Analytics 4** (`G-...`) o **Tag Manager** (`GTM-...`) y de **Meta Pixel** (solo números). Con estos datos, el código se instala solo en la web. |
+| Identidad · Tarifas | Si se muestran o no las tarifas en la web (por defecto no). |
+| SEO · Respaldo | Botón **Descargar respaldo completo**: ver abajo. |
 
 ## Cómo llegan las cotizaciones
 
@@ -132,7 +137,7 @@ código) y un enlace que abre exactamente esa selección en la web.
 
 ## Copias de seguridad
 
-En **Ajustes** → **Respaldo**:
+En **Ajustes** → pestaña **SEO, analítica y respaldo** → **Respaldo**:
 
 - **Descargar respaldo completo (SQL)**: todos los datos del panel, listo para
   importar en phpMyAdmin si algún día hace falta restaurar.

@@ -119,6 +119,7 @@ describe('quitar filas en ajustes', () => {
     mockApi(base)
     at('/admin/ajustes')
     const u = userEvent.setup()
+    await u.click(await screen.findByRole('tab', { name: row === 'cifra' ? 'Portada y cifras' : 'Preguntas y legales' }))
     await u.click(await screen.findByRole('button', { name: `Quitar la ${row} 1` }))
     expect(button(`Quitar la ${row} 1`)).toHaveFocus()
     await u.click(button(`Quitar la ${row} 1`))
@@ -128,6 +129,7 @@ describe('quitar filas en ajustes', () => {
   it('al quitar la última fila de la lista, el foco pasa a la anterior', async () => {
     mockApi(base)
     at('/admin/ajustes')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Portada y cifras' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Quitar la cifra 2' }))
     expect(button('Quitar la cifra 1')).toHaveFocus()
   })

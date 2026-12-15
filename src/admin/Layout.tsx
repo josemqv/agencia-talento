@@ -9,7 +9,7 @@ const NAV = [
   { to: '/admin/servicios', label: 'Servicios' },
   { to: '/admin/eventos', label: 'Eventos' },
   { to: '/admin/categorias', label: 'Categorías' },
-  { to: '/admin/ajustes', label: 'Ajustes' },
+  { to: '/admin/configuracion', label: 'Ajustes' },
   { to: '/admin/contrasena', label: 'Contraseña' },
 ]
 

@@ -120,6 +120,7 @@ describe('foco', () => {
   it.each(['Bajar la cifra 1', 'Bajar la pregunta 1'])('se conserva con «%s» en ajustes', async (name) => {
     mockApi(base)
     at('/admin/ajustes')
+    await userEvent.click(await screen.findByRole('tab', { name: name.includes('cifra') ? 'Portada y cifras' : 'Preguntas y legales' }))
     const down = await screen.findByRole('button', { name })
     await userEvent.click(down)
     expect(down).toHaveAccessibleName(name.replace('1', '2'))

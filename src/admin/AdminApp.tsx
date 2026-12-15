@@ -82,13 +82,15 @@ export default function AdminApp() {
         <Routes>
           <Route element={<Layout onLogout={() => setStatus('login')} />}>
             <Route index element={<TalentList />} />
+            <Route path="talento" element={<Navigate to="/admin" replace />} />
             <Route path="importar" element={<Importer />} />
             <Route path="talento/nuevo" element={<TalentForm />} />
             <Route path="talento/:id" element={<TalentForm />} />
             <Route path="servicios" element={<Services />} />
             <Route path="eventos" element={<Events />} />
             <Route path="categorias" element={<Categories />} />
-            <Route path="ajustes" element={<Settings />} />
+            <Route path="configuracion" element={<Settings />} />
+            <Route path="ajustes" element={<Navigate to="/admin/configuracion" replace />} />
             <Route path="contrasena" element={<Password />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Route>

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -263,6 +263,27 @@ describe('fotos', () => {
     expect(await screen.findByRole('button', { name: 'Eliminar la foto 2' })).toBeInTheDocument()
   })
 
+  it('sube las fotos que se arrastran desde el equipo y descarta lo que no es imagen', async () => {
+    const api = mockApi({ ...base, 'POST upload.php': reply(201, ana.fotos) })
+    at('/admin/talento/2')
+    const section = (await screen.findByRole('heading', { name: 'Fotos' })).closest('section')!
+    const files = [new File(['a'], 'a.jpg', { type: 'image/jpeg' }), new File(['t'], 'notas.txt', { type: 'text/plain' })]
+    fireEvent.drop(section, { dataTransfer: { types: ['Files'], files } })
+    await waitFor(() => expect(api.find('POST', 'upload.php')).toHaveLength(1))
+    expect(((api.find('POST', 'upload.php')[0].body as FormData).get('files[]') as File).name).toBe('a.jpg')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Un archivo no es JPG, PNG o WebP.')
+  })
+
+  it('al soltar una miniatura sobre otra, cambia el orden', async () => {
+    const api = mockApi({ ...base, 'PUT upload.php?action=order': [second, first] })
+    at('/admin/talento/1')
+    const items = (await screen.findAllByRole('img', { name: /^Foto \d de/ })).map((img) => img.closest('li')!)
+    fireEvent.dragStart(items[1], { dataTransfer: { effectAllowed: '', setData() {} } })
+    fireEvent.drop(items[0], { dataTransfer: { types: [] } })
+    await waitFor(() => expect(api.find('PUT', 'upload.php?action=order')).toHaveLength(1))
+    expect(api.find('PUT', 'upload.php?action=order')[0].body).toEqual({ talent_id: 1, ids: [second.id, first.id] })
+  })
+
   it('no envía un archivo demasiado grande y explica por qué', async () => {
     const api = mockApi(base)
     at('/admin/talento/2')
@@ -354,6 +375,7 @@ describe('servicios, categorías, ajustes y contraseña', () => {
     await u.clear(whatsapp)
     await u.type(whatsapp, '+52 222 000')
     await u.click(field('Mostrar las tarifas en la web'))
+    await u.click(screen.getByRole('tab', { name: 'Preguntas y legales' }))
     await u.click(screen.getByRole('button', { name: 'Añadir pregunta' }))
     await u.type(field('Pregunta 2'), '¿Facturan?')
     await u.type(field('Respuesta 2'), 'Sí.')

@@ -62,7 +62,7 @@ export default function Categories() {
         <div className="min-w-52 flex-1">
           <TextField label="Nueva categoría" value={nombre} onChange={setNombre} required maxLength={80} />
         </div>
-        <button type="submit" className="btn btn-cobalto">
+        <button type="submit" className="btn btn-tinta">
           Añadir categoría
         </button>
       </form>
@@ -85,7 +85,7 @@ export default function Categories() {
                       autoFocus
                     />
                   </div>
-                  <button type="submit" className="btn btn-cobalto">
+                  <button type="submit" className="btn btn-tinta">
                     Guardar nombre
                   </button>
                   <button type="button" className="btn btn-linea" onClick={stopEditing}>

@@ -17,9 +17,11 @@ register_shutdown_function(function () use ($pending): void {
 require __DIR__ . '/lib/content.php';
 require __DIR__ . '/lib/images.php';
 
-const TARGETS = ['talent', 'service', 'event', 'logo'];
+const TARGETS = ['talent', 'service', 'event', 'logo', 'hero'];
 /** Tabla de los destinos con una sola imagen por fila. */
 const SINGLE = ['service' => 'services', 'event' => 'events'];
+/** Columna de settings de las imágenes del sitio. */
+const SITE = ['logo' => 'logo', 'hero' => 'hero_imagen'];
 
 /** Archivos de files[] (o files), sin los campos vacíos. */
 function received_files(): array
@@ -67,11 +69,11 @@ function upload_images(string $startupWarning, ArrayObject $pending): never
 
     $target = $_POST['target'] ?? '';
     if (!in_array($target, TARGETS, true)) {
-        fail('target: debe ser talent, service, event o logo.', 422);
+        fail('target: debe ser talent, service, event, logo o hero.', 422);
     }
     $id = 1;
-    $folder = SINGLE[$target] ?? 'logo';
-    if ($target !== 'logo') {
+    $folder = SINGLE[$target] ?? $target;
+    if (!isset(SITE[$target])) {
         $id = valid_id($_POST['id'] ?? null);
         $row = find_row(SINGLE[$target] ?? 'talent', $id);
         if ($target === 'talent') {
@@ -113,7 +115,7 @@ function upload_images(string $startupWarning, ArrayObject $pending): never
         'talent' => photo_list($id, 201),
         'service' => json_out(service_shape(find_row('services', $id)), 201),
         'event' => json_out(['visible' => (bool) ($event = find_row('events', $id))['visible']] + $event, 201),
-        'logo' => json_out(settings_read(), 201),
+        'logo', 'hero' => json_out(settings_read(), 201),
     };
 }
 
@@ -143,10 +145,10 @@ function add_photos(int $talentId, array $paths): void
     db()->commit();
 }
 
-/** Imagen de un servicio, evento o logo: sustituye y borra la anterior. */
+/** Imagen de un servicio, un evento o el sitio: sustituye y borra la anterior. */
 function replace_image(string $target, int $id, string $path): void
 {
-    [$table, $column] = $target === 'logo' ? ['settings', 'logo'] : [SINGLE[$target], 'imagen'];
+    [$table, $column] = isset(SITE[$target]) ? ['settings', SITE[$target]] : [SINGLE[$target], 'imagen'];
     db()->beginTransaction();
     $old = run("SELECT $column FROM $table WHERE id = ? FOR UPDATE", [$id])->fetchColumn();
     update_row($table, $id, [$column => $path]);

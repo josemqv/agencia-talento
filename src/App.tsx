@@ -1,12 +1,14 @@
 import { lazy, Suspense } from 'react'
-import { Route, Routes } from 'react-router'
+import { Navigate, Route, Routes } from 'react-router'
 import SiteLayout from './components/SiteLayout'
 import { Loading } from './components/States'
+import Agencia from './pages/Agencia'
 import Catalogo from './pages/Catalogo'
 import Inicio from './pages/Inicio'
+import Legal from './pages/Legal'
 import NotFound from './pages/NotFound'
 import Perfil from './pages/Perfil'
-import Seleccion from './pages/Seleccion'
+import Postulate from './pages/Postulate'
 import Servicios from './pages/Servicios'
 
 // El panel se descarga aparte: los visitantes no lo necesitan.
@@ -28,7 +30,12 @@ export default function App() {
         <Route path="catalogo" element={<Catalogo />} />
         <Route path="modelo/:slug" element={<Perfil />} />
         <Route path="servicios" element={<Servicios />} />
-        <Route path="seleccion" element={<Seleccion />} />
+        <Route path="agencia" element={<Agencia />} />
+        <Route path="postulate" element={<Postulate />} />
+        <Route path="privacidad" element={<Legal campo="privacidad" />} />
+        <Route path="terminos" element={<Legal campo="terminos" />} />
+        {/* Enlace corto al casting: abre el cajón sobre el catálogo. */}
+        <Route path="seleccion" element={<Navigate to="/catalogo?casting=" replace />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

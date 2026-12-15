@@ -16,7 +16,7 @@ die() {
   exit 1
 }
 
-for required in index.html .htaccess .gitignore modelo.php api/auth.php api/.user.ini; do
+for required in index.html .htaccess .gitignore modelo.php sitemap.php robots.php api/auth.php api/backup.php api/.user.ini; do
   [ -f "$dist/$required" ] || die "falta $required en $dist (¿se ejecutó npm run build?)"
 done
 forbidden=$(cd "$dist" && find . \( -ipath './uploads*' -o -iname '*.sql' \

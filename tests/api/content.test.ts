@@ -153,6 +153,7 @@ describe('servicios', () => {
       nombre: 'VIP',
       descripcion: 'Atención',
       tarifa: '$100',
+      inclusiones: [],
       imagen: null,
       visible: true,
       orden: 1,
@@ -222,6 +223,7 @@ describe('ajustes', () => {
       tiktok: '',
       hero_titulo: '',
       hero_texto: '',
+      hero_imagen: null, sectores: '', privacidad: '', terminos: '', seo_titulo: '', seo_descripcion: '', ga4_id: '', pixel_id: '',
       sobre_texto: '',
       metricas: [],
       mostrar_tarifas: false,
@@ -317,5 +319,62 @@ describe('ajustes', () => {
     expect(existsSync(file)).toBe(true)
     expect((await admin.put('settings.php', { logo: null })).data.logo).toBeNull()
     expect(existsSync(file)).toBe(false)
+  })
+})
+
+describe('campos añadidos', () => {
+  it('inclusiones: lista de textos, sustituye la anterior y se valida', async () => {
+    const created = await service({ nombre: 'VIP', inclusiones: [' Uno ', 'Dos "2"'] })
+    expect(created.inclusiones).toEqual(['Uno', 'Dos "2"'])
+    const path = `services.php?id=${created.id}`
+    expect((await admin.put(path, { nombre: 'VIP 2' })).data.inclusiones).toEqual(['Uno', 'Dos "2"'])
+    expect((await admin.put(path, { inclusiones: [] })).data.inclusiones).toEqual([])
+    for (const inclusiones of ['a', { a: 'b' }, [''], [5], ['x'.repeat(121)], Array(13).fill('a')]) {
+      expect((await admin.put(path, { inclusiones })).status, JSON.stringify(inclusiones)).toBe(422)
+    }
+  })
+
+  it('analítica: solo identificadores con su forma exacta', async () => {
+    const saved = await admin.put('settings.php', { ga4_id: 'g-abc123def4', pixel_id: '123456789012345' })
+    expect(saved.data).toMatchObject({ ga4_id: 'G-ABC123DEF4', pixel_id: '123456789012345' })
+    expect((await admin.put('settings.php', { ga4_id: 'GTM-ABC1234', pixel_id: '' })).data).toMatchObject({ ga4_id: 'GTM-ABC1234', pixel_id: '' })
+    for (const bad of [{ ga4_id: 'UA-1234-1' }, { ga4_id: "G-1234');alert(1)" }, { pixel_id: '12a45' }, { pixel_id: '1' }]) {
+      expect((await admin.put('settings.php', bad)).status, JSON.stringify(bad)).toBe(422)
+    }
+  })
+})
+
+describe('copia de seguridad', () => {
+  it('exige sesión y un formato conocido', async () => {
+    expect((await visitor().get('backup.php')).status).toBe(401)
+    expect((await admin.get('backup.php?formato=xml')).status).toBe(422)
+    expect((await admin.post('backup.php', {})).status).toBe(405)
+  })
+
+  it('en JSON lleva los datos pero nunca los administradores', async () => {
+    await category('Edecanes')
+    const response = await admin.get('backup.php')
+    expect(response.headers.get('content-disposition')).toMatch(/^attachment; filename="respaldo-.*\.json"$/)
+    expect(response.data.tablas.categories).toHaveLength(1)
+    expect(Object.keys(response.data.tablas)).not.toContain('admins')
+    expect(response.text).not.toContain('$2y$')
+  })
+
+  it('en SQL, importarlo devuelve el contenido a como estaba', async () => {
+    const name = `O'Brien \\ "ñ"; -- `.trim()
+    await admin.post('talent.php', { codigo: 'A1', nombre: name, contacto: { telefono: '300' } })
+    await service({ nombre: 'VIP', inclusiones: ['Uno'] })
+    await admin.put('settings.php', { nombre_agencia: 'Sur', faqs: [{ pregunta: '¿?', respuesta: 'Línea 1\nLínea 2' }] })
+    const read = async () => [
+      (await admin.get('talent.php?admin=1')).data,
+      (await admin.get('services.php?admin=1')).data,
+      (await admin.get('settings.php')).data,
+    ]
+    const before = await read()
+    const { text } = await admin.get('backup.php?formato=sql')
+    await admin.post('talent.php', { codigo: 'B2', nombre: 'Otra' })
+    await admin.put('settings.php', { nombre_agencia: 'Cambiada', faqs: [] })
+    api.sql(text)
+    expect(await read()).toEqual(before)
   })
 })

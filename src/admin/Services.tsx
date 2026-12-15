@@ -113,7 +113,7 @@ function ServiceForm({ service, notice, onSaved, onClose, onDirty }: FormProps) 
         />
         <Checkbox label="Visible en la web" checked={values.visible} onChange={set('visible')} />
         <div className="flex flex-wrap gap-3">
-          <button type="submit" className="btn btn-cobalto" aria-disabled={busy}>
+          <button type="submit" className="btn btn-tinta" aria-disabled={busy}>
             {service ? 'Guardar cambios' : 'Crear servicio'}
           </button>
           <button type="button" className="btn btn-linea" onClick={onClose}>
@@ -202,7 +202,7 @@ export default function Services() {
     <>
       <PageTitle
         actions={
-          <button id="nuevo-servicio" type="button" className="btn btn-cobalto" onClick={() => open('new')}>
+          <button id="nuevo-servicio" type="button" className="btn btn-tinta" onClick={() => open('new')}>
             Nuevo servicio
           </button>
         }

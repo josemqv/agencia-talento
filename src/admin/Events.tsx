@@ -52,7 +52,7 @@ export default function Events() {
       <p className="mb-4">Fotos de trabajos realizados. La primera de la lista es la portada del sitio.</p>
       <form onSubmit={submit} className={`${PANEL} mb-4 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end`}>
         <TextField label="Nombre del evento" value={nombre} onChange={setNombre} required maxLength={120} />
-        <button type="submit" className="btn btn-cobalto" aria-disabled={busy}>
+        <button type="submit" className="btn btn-tinta" aria-disabled={busy}>
           Añadir evento
         </button>
       </form>

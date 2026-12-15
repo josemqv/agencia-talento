@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import Silhouette from '../components/Silhouette'
+import Monograma from '../components/Monograma'
 import { photosMainFirst, uploadUrl } from '../lib/media'
 import type { Category, Talent } from '../lib/types'
 import { useResource } from '../lib/useResource'
@@ -18,7 +18,7 @@ export default function TalentList() {
     <>
       <PageTitle
         actions={
-          <Link to="/admin/talento/nuevo" className="btn btn-cobalto">
+          <Link to="/admin/talento/nuevo" className="btn btn-tinta">
             Nuevo perfil
           </Link>
         }
@@ -35,11 +35,11 @@ export default function TalentList() {
                 {photo ? (
                   <img src={uploadUrl(photo.archivo)} alt="" className="h-20 w-15 object-cover" />
                 ) : (
-                  <Silhouette className="h-20 w-15" />
+                  <Monograma nombre={talent.nombre} className="h-20 w-15" />
                 )}
                 <div className="min-w-40 flex-1">
                   <h2 className="nombre text-lg">{talent.nombre}</h2>
-                  <p className="flex flex-wrap gap-x-4 text-sm text-grafito">
+                  <p className="flex flex-wrap gap-x-4 text-sm text-piedra">
                     <span>{talent.codigo}</span>
                     <span>{category(talent.categoria_id) ?? 'Sin categoría'}</span>
                     {!talent.visible && <span className="font-semibold text-rojo">Oculto en la web</span>}

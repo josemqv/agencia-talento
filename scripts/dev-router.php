@@ -1,6 +1,6 @@
 <?php
 // Router para `php -S` en desarrollo: sirve /api y /uploads desde public/, y
-// /modelo/* con modelo.php (como el .htaccess del hosting).
+// las páginas públicas con modelo.php (como el .htaccess del hosting).
 // Deniega api/config.php, api/lib/, archivos ocultos y PHP dentro de uploads/.
 
 function deny(int $status, string $message): void
@@ -19,7 +19,14 @@ if (preg_match('#[\\\\~:\x00<>"*?|]|[. ](/|$)|/\.#', $path)) {
     return true;
 }
 
-if (str_starts_with($path, '/modelo/')) {
+if ($path === '/sitemap.xml' || $path === '/robots.txt') {
+    require __DIR__ . '/../public/' . basename($path, strrchr($path, '.')) . '.php';
+    return true;
+}
+if (
+    str_starts_with($path, '/modelo/')
+    || preg_match('#^/((catalogo|servicios|agencia|postulate|privacidad|terminos)/?|portada\.jpg)?$#', $path)
+) {
     require __DIR__ . '/../public/modelo.php';
     return true;
 }

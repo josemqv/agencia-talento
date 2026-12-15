@@ -1,10 +1,10 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { crc32, deflateRawSync } from 'node:zlib'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { decodeText, parseCsv, readXlsx } from '../../scripts/seed-from-assets'
+import { decodeText, parseCsv, readXlsx } from '../../src/lib/hoja'
 import { startApi, type TestApi } from '../api/setup'
 
 const ROOT = resolve(import.meta.dirname, '../..')
@@ -152,8 +152,8 @@ const xlsx = () =>
   })
 
 describe('otros formatos', () => {
-  it('lee la primera hoja de un .xlsx, con filas y celdas vacías', () => {
-    expect(readXlsx(xlsx())).toEqual([
+  it('lee la primera hoja de un .xlsx, con filas y celdas vacías', async () => {
+    expect(await readXlsx(xlsx())).toEqual([
       ['codigo', 'Nombre', 'Estatura', 'Teléfono'],
       [],
       ['X-1', 'Peña & Hijos ', '', '3001234567'],
@@ -186,13 +186,13 @@ const book = (rows: string, strings: string[] = [], styles = '') =>
 const inline = (ref: string, text: string) => `<c r="${ref}" t="inlineStr"><is><t>${text}</t></is></c>`
 
 describe('rarezas de Excel', () => {
-  it('decodifica _x000D_ y trata #N/A como vacío', () => {
+  it('decodifica _x000D_ y trata #N/A como vacío', async () => {
     const file = book(
       `<row r="1">${inline('A1', 'x')}</row>` +
         `<row r="2"><c r="A2" t="s"><v>0</v></c><c r="B2" t="e"><v>#N/A</v></c>${inline('C2', 'a_x005F_x000D_b')}</row>`,
       ['uno_x000D_\ndos_x0009_tres'],
     )
-    expect(readXlsx(file)[1]).toEqual(['uno\ndos\ttres', '', 'a_x000D_b'])
+    expect((await readXlsx(file))[1]).toEqual(['uno\ndos\ttres', '', 'a_x000D_b'])
   })
 
   it('#N/A escrito en la celda también queda vacío', async () => {
@@ -381,35 +381,72 @@ describe('seed.sql', () => {
   })
 })
 
+describe('campos del catálogo editorial', () => {
+  const photo = 'https://images.unsplash.com/photo-1'
+
+  it('carga medidas, sí/no, fotos externas, servicios con inclusiones, eventos y portada', async () => {
+    load(
+      folder({
+        'talento.csv':
+          'Código;Nombre;Género;Talla;Calzado;Ojos;Cabello;Especialidades;Experiencia;Viaja;Destacado;Visible;Fotos URL\n' +
+          `A1;Ana;Femenino;S;37;Café;Negro;Pasarela, Editorial;Cinco años;Sí;x;;${photo} ${photo}2\n` +
+          'A2;Bea;;;;;;;;no;;No;\n',
+        'contenido.json': JSON.stringify({
+          servicios: [{ nombre: 'VIP', inclusiones: ['Uno', "D'os"], imagen: photo }],
+          eventos: [{ nombre: 'Gala', imagen: photo }],
+          ajustes: { nombre_agencia: 'X', hero_imagen: photo, sectores: 'Moda, Banca', seo_titulo: 'T' },
+        }),
+      }),
+    )
+    const [ana, bea] = await talent()
+    expect(ana).toMatchObject({
+      genero: 'Femenino', talla: 'S', calzado: '37', ojos: 'Café', cabello: 'Negro', especialidades: 'Pasarela, Editorial',
+      experiencia: 'Cinco años', viaja: true, destacado: true, visible: true,
+    })
+    expect(ana.fotos.map((p: any) => [p.archivo, p.principal])).toEqual([[photo, true], [`${photo}2`, false]])
+    expect(bea).toMatchObject({ viaja: false, destacado: false, visible: false, fotos: [] })
+    const client = api.client()
+    expect((await client.get('services.php')).data).toMatchObject([{ inclusiones: ['Uno', "D'os"], imagen: photo }])
+    expect((await client.get('events.php')).data).toMatchObject([{ nombre: 'Gala', imagen: photo }])
+    expect((await client.get('settings.php')).data).toMatchObject({ hero_imagen: photo, sectores: 'Moda, Banca', seo_titulo: 'T' })
+  })
+
+  it.each([
+    ['viaja', 'codigo;nombre;viaja\nA1;Ana;quizás'],
+    ['fotos_url', 'codigo;nombre;fotos_url\nA1;Ana;http://example.com/a.jpg'],
+    ['fotos_url', 'codigo;nombre;fotos_url\nA1;Ana;javascript:alert(1)'],
+  ])('rechaza un valor no válido en %s', (column, csv) => {
+    const run = seed(folder({ 'talento.csv': csv }))
+    expect(run.status).not.toBe(0)
+    expect(run.output).toContain(`Fila 2: ${column}`)
+  })
+
+  it('--check valida sin escribir nada', () => {
+    const input = folder({ 'talento.csv': 'codigo;nombre\nA1;Ana' })
+    const out = join(dir, 'check.sql')
+    const result = spawnSync(process.execPath, ['scripts/seed-from-assets.ts', input, '--check', '--out', out], { cwd: ROOT, encoding: 'utf8' })
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('1 perfiles')
+    expect(existsSync(out)).toBe(false)
+  })
+})
+
 describe('datos de ejemplo', () => {
-  it('8 perfiles con siluetas, los 5 servicios y contactos que no llegan a nadie', async () => {
+  it('6 perfiles con fotografía, 4 servicios y contactos que no llegan a nadie', async () => {
     load(join(ROOT, 'client-assets/ejemplo'))
     const list = await talent()
-    expect(list).toHaveLength(8)
+    expect(list.map((t) => t.codigo)).toEqual(['MOD-01', 'MOD-02', 'MOD-03', 'MOD-04', 'MOD-05', 'MOD-06'])
     for (const profile of list) {
-      expect(profile.fotos.length).toBeGreaterThan(0)
-      expect(profile.descripcion).toMatch(/ejemplo/i)
+      expect(profile.fotos.length).toBeGreaterThan(1)
       expect(profile.contacto.email).toMatch(/@example\.com$/)
       expect(profile.contacto.telefono).toMatch(/^[0 ]*$/)
     }
-    expect(api.sql('SELECT nombre FROM services ORDER BY orden').map((row) => row[0])).toEqual([
-      'Edecanes AAA',
-      'Protocolo VIP',
-      'Activaciones BTL',
-      'Modelos de Pasarela',
-      'Staff de Congresos',
-    ])
+    expect(count('categories')).toBe(4)
+    expect(count('services')).toBe(4)
     expect(count('faqs')).toBeGreaterThan(0)
     const settings = (await api.client().get('settings.php')).data
-    expect(settings.nombre_agencia).toMatch(/ejemplo/i)
     expect(settings.correo).toMatch(/@example\.com$/)
     expect(settings.whatsapp).toMatch(/^[0 ]*$/)
     expect(settings.mostrar_tarifas).toBe(false)
-    // Las fotos de ejemplo son siluetas generadas, pequeñas.
-    for (const code of readdirSync(join(ROOT, 'client-assets/ejemplo/fotos'))) {
-      for (const file of readdirSync(join(ROOT, 'client-assets/ejemplo/fotos', code))) {
-        expect(readFileSync(join(ROOT, 'client-assets/ejemplo/fotos', code, file)).length).toBeLessThan(60_000)
-      }
-    }
   })
 })

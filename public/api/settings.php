@@ -15,6 +15,13 @@ const TEXT_SETTINGS = [
     'hero_titulo' => ['Título de portada', 160],
     'hero_texto' => ['Texto de portada', 5000],
     'sobre_texto' => ['Sobre la agencia', 5000],
+    'sectores' => ['Sectores atendidos', 500],
+    'privacidad' => ['Política de privacidad', 60000],
+    'terminos' => ['Términos y condiciones', 60000],
+    'seo_titulo' => ['Título para buscadores', 70],
+    'seo_descripcion' => ['Descripción para buscadores', 200],
+    'ga4_id' => ['Google Analytics', 20],
+    'pixel_id' => ['Meta Pixel', 20],
 ];
 
 function setting_value(string $name, mixed $value): string
@@ -35,6 +42,16 @@ function setting_value(string $name, mixed $value): string
         && (!preg_match('#\Ahttps?://[^\s<>"\\\\]+\z#iu', $value) || !parse_url($value, PHP_URL_HOST))
     ) {
         fail("$label: escribe la dirección completa, con http:// o https://.", 422);
+    }
+    // Estos dos acaban en la dirección de un script: solo su forma exacta.
+    if ($name === 'ga4_id') {
+        $value = strtoupper($value);
+        if (!preg_match('/\A(G|GTM)-[A-Z0-9]{4,15}\z/', $value)) {
+            fail("$label: escribe un identificador como G-XXXXXXXXXX o GTM-XXXXXXX.", 422);
+        }
+    }
+    if ($name === 'pixel_id' && !preg_match('/\A[0-9]{5,20}\z/', $value)) {
+        fail("$label: escribe solo los números del identificador.", 422);
     }
     return $value;
 }
@@ -83,11 +100,14 @@ function update_settings(): never
         : null;
 
     db()->beginTransaction();
-    // El logo solo se sube por upload.php: aquí null lo quita y lo demás se ignora.
-    $oldLogo = null;
-    if (array_key_exists('logo', $body) && $body['logo'] === null) {
-        $oldLogo = db()->query('SELECT logo FROM settings WHERE id = 1 FOR UPDATE')->fetchColumn() ?: null;
-        $fields['logo'] = null;
+    // El logo y la foto de portada solo se suben por upload.php: aquí null los quita
+    // y lo demás se ignora.
+    $removed = [];
+    foreach (['logo', 'hero_imagen'] as $image) {
+        if (array_key_exists($image, $body) && $body[$image] === null) {
+            $removed[] = db()->query("SELECT $image FROM settings WHERE id = 1 FOR UPDATE")->fetchColumn() ?: null;
+            $fields[$image] = null;
+        }
     }
     update_row('settings', 1, $fields);
     if ($faqs !== null) {
@@ -97,7 +117,7 @@ function update_settings(): never
         }
     }
     db()->commit();
-    delete_upload($oldLogo);
+    array_map(delete_upload(...), $removed);
     json_out(settings_read());
 }
 

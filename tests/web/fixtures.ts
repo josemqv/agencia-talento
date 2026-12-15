@@ -15,6 +15,14 @@ export const settings: Settings = {
   sobre_texto: 'Somos una agencia.',
   metricas: [{ etiqueta: 'Eventos', valor: '120' }],
   mostrar_tarifas: false,
+  hero_imagen: null,
+  sectores: 'Automotriz, Moda',
+  privacidad: '',
+  terminos: '',
+  seo_titulo: '',
+  seo_descripcion: '',
+  ga4_id: '',
+  pixel_id: '',
   faqs: [{ id: 1, pregunta: '¿Cómo cotizo?', respuesta: 'Escríbenos.', orden: 1 }],
 }
 
@@ -34,6 +42,15 @@ export const ana: Talent = {
   provincia: 'San José',
   idiomas: 'Español, Inglés',
   medidas: 'Talla S',
+  genero: 'Mujer',
+  talla: 'S',
+  calzado: '24',
+  ojos: 'Café',
+  cabello: 'Castaño',
+  especialidades: 'Congresos, Protocolo',
+  experiencia: '',
+  viaja: true,
+  destacado: true,
   descripcion: 'Experiencia en congresos.',
   visible: true,
   orden: 1,
@@ -54,6 +71,15 @@ export const luis: Talent = {
   provincia: 'Heredia',
   idiomas: 'Español',
   medidas: '',
+  genero: 'Hombre',
+  talla: '',
+  calzado: '',
+  ojos: '',
+  cabello: '',
+  especialidades: '',
+  experiencia: '',
+  viaja: false,
+  destacado: false,
   descripcion: '',
   visible: true,
   orden: 2,
@@ -61,5 +87,5 @@ export const luis: Talent = {
 }
 
 export const services: Service[] = [
-  { id: 1, nombre: 'Protocolo VIP', descripcion: 'Atención a invitados.', imagen: null, visible: true, orden: 1 },
+  { id: 1, nombre: 'Protocolo VIP', descripcion: 'Atención a invitados.', inclusiones: [], imagen: null, visible: true, orden: 1 },
 ]

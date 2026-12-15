@@ -21,7 +21,8 @@ import {
 import { useUnsavedWarning } from './unsaved'
 import { uploadImage } from './upload'
 
-type TextKey = Exclude<keyof SiteSettings, 'logo' | 'metricas' | 'faqs' | 'mostrar_tarifas'>
+type TextKey = Exclude<keyof SiteSettings, 'logo' | 'hero_imagen' | 'metricas' | 'faqs' | 'mostrar_tarifas'>
+type ImageKey = 'logo' | 'hero_imagen'
 
 /** Filas con una clave local: los id de las preguntas cambian al guardar. */
 let nextKey = 0
@@ -46,9 +47,9 @@ function Form({ settings }: { settings: SiteSettings }) {
   const [values, setValues] = useState(settings)
   const [metrics, setMetrics] = useState(() => settings.metricas.map((m) => keyed(m)))
   const [faqs, setFaqs] = useState(() => settings.faqs.map((f) => keyed({ pregunta: f.pregunta, respuesta: f.respuesta })))
-  const [logo, setLogo] = useState(settings.logo)
-  const [logoError, setLogoError] = useState('')
-  const [removingLogo, setRemovingLogo] = useState(false)
+  const [images, setImages] = useState<Record<ImageKey, string | null>>({ logo: settings.logo, hero_imagen: settings.hero_imagen })
+  const [imageError, setImageError] = useState<Record<ImageKey, string>>({ logo: '', hero_imagen: '' })
+  const [removing, setRemoving] = useState<ImageKey | null>(null)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState('')
   const [busy, setBusy] = useState(false)
@@ -56,7 +57,7 @@ function Form({ settings }: { settings: SiteSettings }) {
   const focusNext = useFocusNext()
 
   // Lo que se envía al guardar (el logo va aparte).
-  const { logo: _logo, metricas: _metricas, faqs: _faqs, ...rest } = values
+  const { logo: _logo, hero_imagen: _hero, metricas: _metricas, faqs: _faqs, ...rest } = values
   const payload = {
     ...rest,
     metricas: metrics.map(({ etiqueta, valor }) => ({ etiqueta, valor })),
@@ -74,17 +75,53 @@ function Form({ settings }: { settings: SiteSettings }) {
     },
   })
 
-  // El logo se guarda al momento; solo se actualiza el logo, no el resto del formulario.
-  async function changeLogo(action: () => Promise<SiteSettings>) {
+  // Las imágenes se guardan al momento; solo se actualiza la imagen, no el resto del formulario.
+  async function changeImage(key: ImageKey, action: () => Promise<SiteSettings>) {
     if (busy) return
-    setLogoError('')
+    setImageError((previous) => ({ ...previous, [key]: '' }))
     setBusy(true)
     try {
-      setLogo((await action()).logo)
+      const updated = await action()
+      setImages((previous) => ({ ...previous, [key]: updated[key] }))
     } catch (failure) {
-      setLogoError((failure as Error).message)
+      setImageError((previous) => ({ ...previous, [key]: (failure as Error).message }))
     }
     setBusy(false)
+  }
+
+  const imageSection = (key: ImageKey, heading: string, help: string, noun: string) => {
+    const current = images[key]
+    const selector = `selector-${key}`
+    return (
+      <section className={`${group} justify-items-start`}>
+        {title(heading)}
+        <p className="text-sm text-piedra">{help}</p>
+        {current && (
+          <img
+            src={uploadUrl(current)}
+            alt={`${noun} actual`}
+            className={key === 'logo' ? 'max-h-24 max-w-full' : 'aspect-[3/4] max-h-72 w-auto object-cover object-top'}
+          />
+        )}
+        <ImagePicker
+          id={selector}
+          label={current ? `Cambiar ${noun.toLowerCase()}` : `Subir ${noun.toLowerCase()}`}
+          disabled={busy}
+          onFiles={([file]) => changeImage(key, () => uploadImage<SiteSettings>(key === 'logo' ? 'logo' : 'hero', file))}
+        />
+        {current && (
+          <button
+            type="button"
+            className={`${SMALL} text-rojo underline`}
+            aria-disabled={busy}
+            onClick={() => !busy && setRemoving(key)}
+          >
+            Quitar {noun.toLowerCase()}
+          </button>
+        )}
+        <ErrorMessage>{imageError[key]}</ErrorMessage>
+      </section>
+    )
   }
 
   async function submit(event: FormEvent) {
@@ -108,28 +145,13 @@ function Form({ settings }: { settings: SiteSettings }) {
 
   return (
     <div className="grid gap-4">
-      <section className={`${group} justify-items-start`}>
-        {title('Logo')}
-        <p className="text-sm text-grafito">Sin logo se muestra el nombre de la agencia. Se guarda al elegirlo.</p>
-        {logo && <img src={uploadUrl(logo)} alt="Logo actual" className="max-h-24 max-w-full" />}
-        <ImagePicker
-          id="selector-logo"
-          label={logo ? 'Cambiar logo' : 'Subir logo'}
-          disabled={busy}
-          onFiles={([file]) => changeLogo(() => uploadImage<SiteSettings>('logo', file))}
-        />
-        {logo && (
-          <button
-            type="button"
-            className={`${SMALL} text-rojo underline`}
-            aria-disabled={busy}
-            onClick={() => !busy && setRemovingLogo(true)}
-          >
-            Quitar logo
-          </button>
-        )}
-        <ErrorMessage>{logoError}</ErrorMessage>
-      </section>
+      {imageSection('logo', 'Logo', 'Sin logo se muestra el nombre de la agencia. Se guarda al elegirlo.', 'Logo')}
+      {imageSection(
+        'hero_imagen',
+        'Foto de portada',
+        'Foto vertical a pantalla completa en la portada (mejor de 1600 px de alto o más). Sin foto se usa la de un perfil destacado. Se guarda al elegirla.',
+        'Foto',
+      )}
 
       <form onSubmit={submit} className="grid gap-4">
         <section className={group}>
@@ -155,7 +177,7 @@ function Form({ settings }: { settings: SiteSettings }) {
 
         <section className={group}>
           {title('Redes sociales')}
-          <p className="text-sm text-grafito">Pega la dirección completa, que empiece por https://. Las vacías no se muestran.</p>
+          <p className="text-sm text-piedra">Pega la dirección completa, que empiece por https://. Las vacías no se muestran.</p>
           <TextField label="Instagram" type="url" {...bind('instagram')} maxLength={255} />
           <TextField label="Facebook" type="url" {...bind('facebook')} maxLength={255} />
           <TextField label="TikTok" type="url" {...bind('tiktok')} maxLength={255} />
@@ -166,11 +188,18 @@ function Form({ settings }: { settings: SiteSettings }) {
           <TextField label="Título de portada" {...bind('hero_titulo')} maxLength={160} />
           <TextArea label="Texto de portada" {...bind('hero_texto')} maxLength={5000} />
           <TextArea label="Sobre nosotros" {...bind('sobre_texto')} maxLength={5000} />
+          <TextArea
+            label="Sectores atendidos"
+            hint="Separados por comas, por ejemplo: Automotriz, Farmacéutica, Moda. Se muestran en la cinta de la portada."
+            {...bind('sectores')}
+            maxLength={500}
+            rows={2}
+          />
         </section>
 
         <section className={group}>
           {title('Cifras destacadas')}
-          <p className="text-sm text-grafito">Por ejemplo «Eventos atendidos» y «300». Máximo 12.</p>
+          <p className="text-sm text-piedra">Por ejemplo «Eventos atendidos» y «300». Máximo 12.</p>
           {metrics.map((metric, i) => {
             const update = (field: 'etiqueta' | 'valor') => (value: string) => {
               touch()
@@ -250,6 +279,37 @@ function Form({ settings }: { settings: SiteSettings }) {
         </section>
 
         <section className={group}>
+          {title('Textos legales')}
+          <p className="text-sm text-piedra">Se muestran en las páginas de Privacidad y Términos. Separa los párrafos con una línea en blanco.</p>
+          <TextArea label="Aviso de privacidad" {...bind('privacidad')} maxLength={60000} rows={8} />
+          <TextArea label="Términos y condiciones" {...bind('terminos')} maxLength={60000} rows={8} />
+        </section>
+
+        <section className={group}>
+          {title('Buscadores y analítica')}
+          <TextField
+            label="Título para buscadores"
+            hint="Lo que aparece en Google como título de la portada. Vacío: el nombre de la agencia."
+            {...bind('seo_titulo')}
+            maxLength={70}
+          />
+          <TextArea
+            label="Descripción para buscadores"
+            hint="Una o dos frases; máximo 200 caracteres."
+            {...bind('seo_descripcion')}
+            maxLength={200}
+            rows={2}
+          />
+          <TextField
+            label="Google Analytics 4 o Tag Manager"
+            hint="Por ejemplo G-XXXXXXXXXX o GTM-XXXXXXX. Vacío: sin analítica."
+            {...bind('ga4_id')}
+            maxLength={20}
+          />
+          <TextField label="Meta Pixel" hint="Solo los números del identificador. Vacío: sin pixel." {...bind('pixel_id')} maxLength={20} />
+        </section>
+
+        <section className={group}>
           {title('Tarifas')}
           <Checkbox
             label="Mostrar las tarifas en la web"
@@ -259,27 +319,44 @@ function Form({ settings }: { settings: SiteSettings }) {
               setValues((previous) => ({ ...previous, mostrar_tarifas }))
             }}
           />
-          <p className="text-sm text-grafito">Si está desmarcado, los visitantes no ven ninguna tarifa.</p>
+          <p className="text-sm text-piedra">Si está desmarcado, los visitantes no ven ninguna tarifa.</p>
         </section>
 
         <ErrorMessage>{error}</ErrorMessage>
         <Success>{saved}</Success>
         <div>
-          <button type="submit" className="btn btn-cobalto w-full sm:w-auto" aria-disabled={busy}>
+          <button type="submit" className="btn btn-tinta w-full sm:w-auto" aria-disabled={busy}>
             Guardar cambios
           </button>
         </div>
       </form>
 
-      {removingLogo && (
+      <section className={`${PANEL} grid gap-3 justify-items-start`}>
+        {title('Respaldo')}
+        <p className="text-sm text-piedra">
+          Descarga una copia de todos los datos del panel (sin las fotos, que se respaldan con el hosting). Guárdala en un lugar
+          seguro: contiene datos personales.
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <a className="btn btn-tinta" href="/api/backup.php?formato=sql" download>
+            Descargar respaldo completo (SQL)
+          </a>
+          <a className="btn btn-linea" href="/api/backup.php?formato=json" download>
+            Descargar en JSON
+          </a>
+        </div>
+      </section>
+
+      {removing && (
         <ConfirmDialog
-          title="¿Quitar el logo?"
-          onCancel={() => setRemovingLogo(false)}
+          title={removing === 'logo' ? '¿Quitar el logo?' : '¿Quitar la foto de portada?'}
+          onCancel={() => setRemoving(null)}
           onConfirm={() => {
-            setRemovingLogo(false)
-            void changeLogo(async () => {
-              const updated = await apiSend<SiteSettings>('PUT', 'settings.php', { logo: null })
-              focusNext('selector-logo')
+            const key = removing
+            setRemoving(null)
+            void changeImage(key, async () => {
+              const updated = await apiSend<SiteSettings>('PUT', 'settings.php', { [key]: null })
+              focusNext(`selector-${key}`)
               return updated
             })
           }}

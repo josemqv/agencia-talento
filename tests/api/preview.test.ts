@@ -262,6 +262,72 @@ describe('direcciones y fallos', () => {
   })
 })
 
+describe('páginas públicas', () => {
+  const photo = 'https://images.unsplash.com/photo-1?w=1600&q=80'
+
+  it('la portada usa el título y la descripción para buscadores, con su foto', async () => {
+    api.sql(`UPDATE settings SET nombre_agencia = 'Sur', seo_titulo = 'Sur | Modelos', seo_descripcion = 'Agencia.', hero_imagen = '${photo}'`)
+    const { status, html } = await page('/')
+    expect(status).toBe(200)
+    expect(html).toContain('<title>Sur | Modelos</title>')
+    expect(html).toContain(`<link rel="canonical" href="${BASE}/" />`)
+    expect(meta(html, 'description')).toBe('Agencia.')
+    expect(meta(html, 'og:type')).toBe('website')
+    expect(meta(html, 'og:image')).toBe('https://images.unsplash.com/photo-1?w=1200&amp;q=80&amp;fm=jpg&amp;fit=max')
+  })
+
+  it.each([
+    ['/catalogo', 'Catálogo de talento | Sur'],
+    ['/servicios/', 'Servicios para eventos | Sur'],
+    ['/privacidad', 'Política de privacidad | Sur'],
+  ])('%s tiene su propio título y dirección canónica', async (path, title) => {
+    api.sql("UPDATE settings SET nombre_agencia = 'Sur'")
+    const { html } = await page(path)
+    expect(meta(html, 'og:title')).toBe(title)
+    expect(html).toContain(`<link rel="canonical" href="${BASE}${path.replace(/\/$/, '')}" />`)
+  })
+
+  it('la foto de portada propia se entrega en JPEG', async () => {
+    const data = new FormData()
+    data.append('target', 'hero')
+    data.append('files[]', new Blob([picture() as BlobPart]), 'portada.png')
+    const uploaded = await admin.request('POST', 'upload.php', { body: data })
+    expect(uploaded.status).toBe(201)
+    expect(uploaded.data.hero_imagen).toMatch(/^hero\/[0-9a-f]+\.webp$/)
+    expect(meta((await page('/')).html, 'og:image')).toMatch(new RegExp(`^${BASE}/portada\\.jpg\\?v=\\w+$`))
+    expect((await fetch(`${api.baseUrl}/portada.jpg`)).headers.get('content-type')).toBe('image/jpeg')
+
+    const removed = await admin.put('settings.php', { hero_imagen: null })
+    expect(removed.data.hero_imagen).toBeNull()
+    expect((await page('/portada.jpg')).status).toBe(404)
+  })
+})
+
+describe('sitemap.xml y robots.txt', () => {
+  it('lista las páginas y solo los perfiles visibles', async () => {
+    api.sql("UPDATE settings SET privacidad = 'Texto'")
+    await profile({}, false)
+    await profile({ codigo: 'B2', nombre: 'Persona Oculta', visible: false }, false)
+    const { status, headers, html } = await page('/sitemap.xml')
+    expect(status).toBe(200)
+    expect(headers.get('content-type')).toContain('application/xml')
+    const urls = [...html.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1])
+    expect(urls).toContain(`${BASE}/`)
+    expect(urls).toContain(`${BASE}/privacidad`)
+    // Sin texto, la página legal no se anuncia.
+    expect(urls).not.toContain(`${BASE}/terminos`)
+    expect(urls.filter((url) => url!.includes('/modelo/'))).toEqual([`${BASE}/modelo/ana-mora`])
+    expect(html).toMatch(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/)
+  })
+
+  it('robots.txt bloquea el panel y la API y anuncia el mapa', async () => {
+    const { html, headers } = await page('/robots.txt')
+    expect(headers.get('content-type')).toContain('text/plain')
+    expect(html).toContain('Disallow: /admin\nDisallow: /api/')
+    expect(html).toContain(`Sitemap: ${BASE}/sitemap.xml`)
+  })
+})
+
 describe('router de desarrollo', () => {
   it.each(['%3C', '%3E', '%22', '%2A', '%3F', '%7C'])('rechaza el carácter %s en la ruta', async (char) => {
     expect((await page(`/api/auth.php${char}`)).status).toBe(404)

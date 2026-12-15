@@ -1,9 +1,11 @@
+import { lista } from './texto'
 import type { Talent } from './types'
 
 /** Sin tildes ni mayúsculas, para buscar. */
 export const plano = (text: string) => text.normalize('NFD').replace(/\p{Mn}+/gu, '').toLowerCase().trim()
 
-export const idiomasDe = (talent: Talent) => talent.idiomas.split(',').map((i) => i.trim()).filter(Boolean)
+export const idiomasDe = (talent: Talent) => lista(talent.idiomas)
+export const especialidadesDe = (talent: Talent) => lista(talent.especialidades)
 
 /** Valores presentes, sin repetir y en orden. */
 export function opciones(values: string[]): string[] {
@@ -13,17 +15,24 @@ export function opciones(values: string[]): string[] {
 
 export interface Filtros {
   buscar: string
+  genero: string
   provincia: string
   idioma: string
+  especialidad: string
   estatura: number
 }
 
-export function filtrar(talents: Talent[], { buscar, provincia, idioma, estatura }: Filtros): Talent[] {
+const incluye = (values: string[], wanted: string) => values.some((value) => plano(value) === plano(wanted))
+
+export function filtrar(talents: Talent[], filtros: Filtros): Talent[] {
+  const { buscar, genero, provincia, idioma, especialidad, estatura } = filtros
   return talents.filter(
     (t) =>
-      (!buscar || plano(t.nombre).includes(plano(buscar))) &&
+      (!buscar || plano(`${t.nombre} ${t.codigo}`).includes(plano(buscar))) &&
+      (!genero || plano(t.genero) === plano(genero)) &&
       (!provincia || plano(t.provincia) === plano(provincia)) &&
-      (!idioma || idiomasDe(t).some((i) => plano(i) === plano(idioma))) &&
+      (!idioma || incluye(idiomasDe(t), idioma)) &&
+      (!especialidad || incluye(especialidadesDe(t), especialidad)) &&
       (!estatura || (t.estatura ?? 0) >= estatura),
   )
 }

@@ -16,6 +16,14 @@ function service_fields(bool $creating): array
             $fields[$name] = text_value($body[$name], $label, $max);
         }
     }
+    if (array_key_exists('inclusiones', $body)) {
+        $items = $body['inclusiones'];
+        if (!is_array($items) || !array_is_list($items) || count($items) > 12) {
+            fail('Inclusiones: se esperaba una lista de como máximo 12 textos.', 422);
+        }
+        $items = array_map(fn ($item) => text_value($item, 'Inclusiones', 120, true), $items);
+        $fields['inclusiones'] = json_encode($items, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+    }
     if (array_key_exists('visible', $body)) {
         $fields['visible'] = bool_value($body['visible'], 'Visible');
     }

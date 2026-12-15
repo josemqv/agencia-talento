@@ -3,9 +3,14 @@
  *
  * La carpeta contiene:
  *   talento.csv | talento.xlsx | talento.json
- *       codigo, nombre, categoria, ciudad, estatura, descripcion, telefono, email
+ *       codigo y nombre (obligatorias), categoria, genero, ciudad, provincia, estatura (cm),
+ *       talla, medidas, calzado, ojos, cabello, idiomas, especialidades, experiencia,
+ *       descripcion, tarifa, viaja, destacado y visible (sí o no), telefono, email y
+ *       fotos_url (direcciones https:// separadas por espacios)
  *   fotos/<codigo>/*.jpg|png|webp   (por orden de nombre; la primera es la principal)
- *   contenido.json (opcional)       categorias, servicios, faqs, ajustes
+ *   contenido.json (opcional)       categorias, servicios, eventos, faqs, ajustes
+ *
+ * Con --check solo valida (npm run validate:talent).
  *
  * Genera seed.sql (solo para una instalación vacía: si ya hay algún perfil,
  * importarlo no cambia nada) y las fotos en WebP. seed.sql lleva teléfonos y correos: no
@@ -17,204 +22,19 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { inflateRawSync } from 'node:zlib'
+import {
+  checkProfiles, decodeText, isEmail, isImageUrl, length, objectRows, parseCsv, readXlsx, SheetError, sheetRows, slugify,
+  type SheetProfile, type SheetRow,
+} from '../src/lib/hoja.ts'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-const COLUMNS = [
-  'codigo', 'nombre', 'categoria', 'ciudad', 'estatura', 'descripcion', 'telefono', 'email', 'provincia', 'idiomas', 'medidas',
-]
 
-/** Error de los datos de entrada: se muestra sin traza. */
-class SeedError extends Error {}
-
-/* Lectura de los formatos de entrada: todos acaban en filas de celdas de texto. */
-
-export function decodeText(bytes: Buffer): string {
-  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes)
+function parseJson(bytes: Buffer, name: string): unknown {
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    // El "CSV" (no UTF-8) de Excel en Windows.
-    return new TextDecoder('windows-1252').decode(bytes)
+    return JSON.parse(decodeText(bytes).replace(/^\uFEFF/, ''))
+  } catch (error) {
+    throw new SheetError(`${name} no es un JSON válido: ${(error as Error).message}`)
   }
-}
-
-/** CSV con ; , o tabulador (según la primera línea), comillas y campos de varias líneas. */
-export function parseCsv(text: string): string[][] {
-  const source = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
-  const header = source.split('\n', 1)[0]!.replace(/"[^"]*"/g, '')
-  const delimiter = [';', ',', '\t'].reduce((best, next) =>
-    header.split(next).length > header.split(best).length ? next : best,
-  )
-  const rows: string[][] = []
-  let row: string[] = []
-  let cell = ''
-  let quoted = false
-  let line = 1
-  let openedAt = 0
-  for (let i = 0; i < source.length; i++) {
-    const char = source[i]!
-    if (char === '\n') line++
-    if (quoted) {
-      if (char !== '"') cell += char
-      else if (source[i + 1] === '"') cell += source[++i]
-      else quoted = false
-    } else if (char === '"' && cell === '') {
-      quoted = true
-      openedAt = line
-    } else if (char === delimiter) {
-      row.push(cell)
-      cell = ''
-    } else if (char === '\n') {
-      rows.push([...row, cell])
-      row = []
-      cell = ''
-    } else {
-      cell += char
-    }
-  }
-  if (quoted) throw new SeedError(`CSV: línea ${openedAt}: hay comillas sin cerrar.`)
-  if (cell !== '' || row.length) rows.push([...row, cell])
-  return rows
-}
-
-/** Archivos de un ZIP, leídos de su directorio central. */
-function unzip(zip: Buffer): (name: string) => string | undefined {
-  const end = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]))
-  if (end < 0) throw new SeedError('El archivo .xlsx no es válido.')
-  const entries = new Map<string, { method: number; size: number; offset: number }>()
-  let at = zip.readUInt32LE(end + 16)
-  for (let i = 0; i < zip.readUInt16LE(end + 10); i++) {
-    const nameLength = zip.readUInt16LE(at + 28)
-    entries.set(zip.toString('utf8', at + 46, at + 46 + nameLength), {
-      method: zip.readUInt16LE(at + 10),
-      size: zip.readUInt32LE(at + 20),
-      offset: zip.readUInt32LE(at + 42),
-    })
-    at += 46 + nameLength + zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32)
-  }
-  return (name) => {
-    const entry = entries.get(name)
-    if (!entry) return undefined
-    const start = entry.offset + 30 + zip.readUInt16LE(entry.offset + 26) + zip.readUInt16LE(entry.offset + 28)
-    const data = zip.subarray(start, start + entry.size)
-    return (entry.method === 0 ? data : inflateRawSync(data)).toString('utf8')
-  }
-}
-
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
-
-const xmlText = (text: string) =>
-  text.replace(/&(#x?[0-9a-f]+|\w+);/gi, (whole, entity: string) => {
-    if (entity[0] !== '#') return ENTITIES[entity] ?? whole
-    return String.fromCodePoint(Number(entity[1] === 'x' ? `0${entity.slice(1)}` : entity.slice(1)))
-  })
-
-/** Elementos <tag> de un XML (sin anidar), como [atributos, contenido]. */
-const elements = (xml: string, tag: string): [string, string][] =>
-  [...xml.matchAll(new RegExp(`<${tag}(?=[\\s/>])([^>]*?)(?:/>|>([\\s\\S]*?)</${tag}>)`, 'g'))].map((match) => [
-    match[1]!,
-    match[2] ?? '',
-  ])
-
-const attribute = (attributes: string, name: string) =>
-  new RegExp(`(?:^|\\s)${name}="([^"]*)"`).exec(attributes)?.[1]
-
-/** Texto de un <si> o <is>: junta los fragmentos con formato y omite la fonética. */
-const richText = (xml: string) =>
-  elements(xml.replace(/<rPh[\s\S]*?<\/rPh>/g, ''), 't')
-    .map(([, text]) => xmlText(text))
-    .join('')
-
-const DAMAGED = 'El archivo .xlsx está dañado o no es válido. Ábrelo en Excel y vuelve a guardarlo, o expórtalo como CSV.'
-
-/** Excel guarda como _xHHHH_ los caracteres que el XML no admite (p. ej. _x000D_). */
-const excelText = (text: string) =>
-  text.replace(/_x([0-9a-f]{4})_/gi, (_, code: string) => String.fromCharCode(parseInt(code, 16))).replace(/\r\n?/g, '\n')
-
-/**
- * Por cada estilo de celda, las cifras de un formato de ceros ("000"): así el
- * código 7 que Excel muestra como 007 sigue siendo 007.
- */
-function zeroPadding(styles: string): number[] {
-  const formats = new Map(
-    elements(styles, 'numFmt').map(([a]) => [attribute(a, 'numFmtId'), attribute(a, 'formatCode') ?? '']),
-  )
-  return elements(elements(styles, 'cellXfs')[0]?.[1] ?? '', 'xf').map(([a]) => {
-    const format = formats.get(attribute(a, 'numFmtId')) ?? ''
-    return /^0+$/.test(format) ? format.length : 0
-  })
-}
-
-/** Primera hoja de un .xlsx. Las filas conservan su posición (las vacías quedan como []). */
-export function readXlsx(file: Buffer): string[][] {
-  try {
-    return readSheet(file)
-  } catch {
-    // Cualquier fallo al descomprimir o recorrer el archivo es lo mismo para quien carga.
-    throw new SeedError(DAMAGED)
-  }
-}
-
-function readSheet(file: Buffer): string[][] {
-  const read = unzip(file)
-  // Sin prefijos de espacio de nombres en las etiquetas (<x:row> -> <row>).
-  const xml = (name: string) => (read(name) ?? '').replace(/<(\/?)\w+:/g, '<$1')
-
-  const firstSheet = elements(xml('xl/workbook.xml'), 'sheet')[0]?.[0] ?? ''
-  const id = attribute(firstSheet, 'r:id')
-  const target = elements(xml('xl/_rels/workbook.xml.rels'), 'Relationship')
-    .map(([attributes]) => attributes)
-    .find((attributes) => attribute(attributes, 'Id') === id)
-  const path = target && attribute(target, 'Target')
-  const sheet = path ? xml(path.startsWith('/') ? path.slice(1) : `xl/${path}`) : ''
-  if (!/<\/sheetData>|<sheetData\s*\/>/.test(sheet)) throw new SeedError(DAMAGED)
-  const shared = elements(xml('xl/sharedStrings.xml'), 'si').map(([, content]) => richText(content))
-  const padding = zeroPadding(xml('xl/styles.xml'))
-
-  const rows: string[][] = []
-  for (const [rowAttributes, content] of elements(sheet, 'row')) {
-    const row: string[] = []
-    for (const [attributes, cell] of elements(content, 'c')) {
-      const letters = /^[A-Z]+/.exec(attribute(attributes, 'r') ?? '')?.[0]
-      const column = letters ? [...letters].reduce((n, l) => n * 26 + l.charCodeAt(0) - 64, 0) - 1 : row.length
-      const type = attribute(attributes, 't')
-      let value = xmlText(elements(cell, 'v')[0]?.[1] ?? '')
-      if (type === 's') value = shared[Number(value)] ?? ''
-      else if (type === 'inlineStr') value = richText(cell)
-      else if (type === 'e' && value === '#N/A') value = ''
-      else if ((!type || type === 'n') && value !== '' && Number.isFinite(Number(value))) {
-        // "101.0" o la notación científica de los números largos: como se escribió.
-        value = String(Number(value)).padStart(padding[Number(attribute(attributes, 's') ?? 0)] ?? 0, '0')
-      }
-      row[column] = excelText(value)
-    }
-    const number = Number(attribute(rowAttributes, 'r') ?? rows.length + 1)
-    while (rows.length < number - 1) rows.push([])
-    rows.push(Array.from(row, (value) => value ?? ''))
-  }
-  return rows
-}
-
-/* Reglas compartidas con la API */
-
-/** La misma regla que slugify() en public/api/lib/content.php. */
-function slugify(text: string, fallback: string): string {
-  const accents: Record<string, string> = { ø: 'o', ß: 'ss', æ: 'ae', œ: 'oe' }
-  for (const [letter, plain] of Object.entries({
-    a: 'áàäâãå', e: 'éèëê', i: 'íìïî', o: 'óòöôõ', u: 'úùüû', n: 'ñ', c: 'ç', y: 'ýÿ',
-  })) {
-    for (const accented of plain) accents[accented] = letter
-  }
-  const slug = [...text.toLowerCase()]
-    .map((char) => accents[char] ?? char)
-    .join('')
-    .replace(/\p{Mn}+/gu, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 90)
-    .replace(/-$/, '')
-  return slug || fallback
 }
 
 function uniqueSlug(name: string, fallback: string, taken: Set<string>): string {
@@ -225,126 +45,35 @@ function uniqueSlug(name: string, fallback: string, taken: Set<string>): string 
   return slug
 }
 
-/** Equivale en la práctica a FILTER_VALIDATE_EMAIL de PHP, que usa la API. */
-const isEmail = (value: string) => {
-  const atom = "[a-z0-9!#$%&'*+/=?^_`{|}~-]+"
-  const label = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
-  return new RegExp(`^(?=[^@]{1,64}@)${atom}(?:\\.${atom})*@${label}(?:\\.${label})+$`, 'i').test(value)
-}
-
-/** Las celdas con #N/A (fórmulas sin resultado) cuentan como vacías. */
-const cellValue = (value: unknown) => {
-  const text = String(value ?? '').trim()
-  return text === '#N/A' ? '' : text
-}
-const length = (value: string) => [...value].length
-
-function parseJson(bytes: Buffer, name: string): unknown {
-  try {
-    return JSON.parse(decodeText(bytes).replace(/^\uFEFF/, ''))
-  } catch (error) {
-    throw new SeedError(`${name} no es un JSON válido: ${(error as Error).message}`)
-  }
-}
-
 /* Talento */
 
-interface Profile {
-  codigo: string
-  nombre: string
-  categoria: string
-  ciudad: string
-  estatura: number | null
-  provincia: string
-  idiomas: string
-  medidas: string
-  descripcion: string
-  telefono: string
-  email: string
-  /** Rutas relativas a uploads/. */
+interface Profile extends SheetProfile {
+  /** Rutas relativas a uploads/ o direcciones https://. */
   fotos: string[]
 }
 
-/** Filas con su número en la hoja (la cabecera es la 1) y sus valores por columna. */
-function talentRows(input: string): { number: number; values: Record<string, string> }[] {
+async function talentRows(input: string): Promise<SheetRow[]> {
   const names = readdirSync(input).filter((name) => /^talento\.(csv|xlsx|json)$/i.test(name))
   if (names.length !== 1) {
-    throw new SeedError(`La carpeta debe tener un solo archivo talento.csv, talento.xlsx o talento.json (${input}).`)
+    throw new SheetError(`La carpeta debe tener un solo archivo talento.csv, talento.xlsx o talento.json (${input}).`)
   }
   const bytes = readFileSync(join(input, names[0]!))
   const extension = names[0]!.split('.').pop()!.toLowerCase()
-
   if (extension === 'json') {
     const list = parseJson(bytes, names[0]!)
-    if (!Array.isArray(list)) throw new SeedError('talento.json debe ser una lista de perfiles.')
-    return list.map((item, i) => ({
-      number: i + 1,
-      values: Object.fromEntries(Object.entries(item ?? {}).map(([key, value]) => [key, cellValue(value)])),
-    }))
+    if (!Array.isArray(list)) throw new SheetError('talento.json debe ser una lista de perfiles.')
+    return objectRows(list)
   }
-
-  const [header = [], ...rows] = extension === 'xlsx' ? readXlsx(bytes) : parseCsv(decodeText(bytes))
-  const columns = header.map((name) => slugify(name, ''))
-  for (const required of ['codigo', 'nombre']) {
-    if (!columns.includes(required)) throw new SeedError(`Falta la columna ${required} en ${names[0]}.`)
-  }
-  for (const [i, column] of columns.entries()) {
-    if (column && !COLUMNS.includes(column)) console.warn(`Aviso: se ignora la columna "${header[i]}".`)
-  }
+  const { rows, unknown } = sheetRows(extension === 'xlsx' ? await readXlsx(bytes) : parseCsv(decodeText(bytes)))
+  for (const name of unknown) console.warn(`Aviso: se ignora la columna "${name}".`)
   return rows
-    .map((row, i) => ({
-      number: i + 2,
-      values: Object.fromEntries(columns.map((column, j) => [column, cellValue(row[j])])),
-    }))
-    .filter(({ values }) => Object.values(values).some(Boolean))
 }
 
 /** Valida todas las filas; si alguna falla, informa de todas y no carga nada. */
-function readProfiles(input: string): Profile[] {
-  const errors: string[] = []
-  const codes = new Set<string>()
-  const profiles = talentRows(input).map(({ number, values }) => {
-    const error = (message: string) => errors.push(`Fila ${number}: ${message}`)
-    const text = (column: string, max: number) => {
-      const value = values[column] ?? ''
-      if (length(value) > max) error(`${column} admite como máximo ${max} caracteres.`)
-      return value
-    }
-    const codigo = values.codigo ?? ''
-    if (!codigo) error('falta el código.')
-    else if (!/^[A-Za-z0-9_-]{1,40}$/.test(codigo)) {
-      error(`código "${codigo}" no válido (1 a 40 letras sin tildes, números, - o _).`)
-    } else if (codes.has(codigo.toLowerCase())) error(`código "${codigo}" repetido.`)
-    codes.add(codigo.toLowerCase())
-
-    const nombre = text('nombre', 120)
-    if (!nombre) error('falta el nombre.')
-
-    const height = values.estatura ?? ''
-    const estatura = height ? Number(height) : null
-    if (estatura !== null && !(Number.isInteger(estatura) && estatura >= 50 && estatura <= 250)) {
-      error(`estatura "${height}" no válida: en centímetros, entre 50 y 250.`)
-    }
-    const email = text('email', 190)
-    if (email && !isEmail(email)) error(`email "${email}" no válido.`)
-
-    return {
-      codigo,
-      nombre,
-      categoria: text('categoria', 80),
-      ciudad: text('ciudad', 80),
-      estatura,
-      provincia: text('provincia', 40),
-      idiomas: text('idiomas', 120),
-      medidas: text('medidas', 80),
-      descripcion: text('descripcion', 5000),
-      telefono: text('telefono', 40),
-      email,
-      fotos: [],
-    }
-  })
-  if (errors.length) throw new SeedError(errors.join('\n'))
-  return profiles
+async function readProfiles(input: string): Promise<Profile[]> {
+  const { profiles, errors } = checkProfiles(await talentRows(input))
+  if (errors.length) throw new SheetError(errors.join('\n'))
+  return profiles.map((profile) => ({ ...profile, fotos: [] }))
 }
 
 /* Fotos */
@@ -378,6 +107,7 @@ function findPhotos(input: string, profiles: Profile[]): Photo[] {
       profile.fotos.push(`${folder}/${name}`)
       photos.push({ source, folder, name })
     }
+    profile.fotos.push(...profile.fotos_url)
     if (!profile.fotos.length) console.warn(`Aviso: ${profile.codigo} no tiene fotos.`)
   }
   return photos
@@ -391,15 +121,16 @@ function convertPhotos(photos: Photo[], uploads: string): void {
     input: JSON.stringify({ uploads, photos }),
     encoding: 'utf8',
   })
-  if (result.error) throw new SeedError(`No se pudo ejecutar PHP (${php}). Define PHP_BIN. ${result.error.message}`)
-  if (result.status !== 0) throw new SeedError(`No se pudieron convertir las fotos.\n${result.stderr}${result.stdout}`)
+  if (result.error) throw new SheetError(`No se pudo ejecutar PHP (${php}). Define PHP_BIN. ${result.error.message}`)
+  if (result.status !== 0) throw new SheetError(`No se pudieron convertir las fotos.\n${result.stderr}${result.stdout}`)
 }
 
 /* Contenido del sitio */
 
 interface Content {
   categorias: string[]
-  servicios: { nombre: string; descripcion: string; tarifa: string }[]
+  servicios: { nombre: string; descripcion: string; inclusiones: string[]; tarifa: string; imagen: string }[]
+  eventos: { nombre: string; imagen: string }[]
   faqs: { pregunta: string; respuesta: string }[]
   /** Ya validados; metricas, como JSON. */
   ajustes: Record<string, string | boolean>
@@ -407,10 +138,11 @@ interface Content {
 
 const SETTINGS: Record<string, number> = {
   nombre_agencia: 120, whatsapp: 30, correo: 190, telefono: 30, direccion: 190, instagram: 255,
-  facebook: 255, tiktok: 255, hero_titulo: 160, hero_texto: 5000, sobre_texto: 5000,
+  facebook: 255, tiktok: 255, hero_titulo: 160, hero_texto: 5000, hero_imagen: 255,
+  sobre_texto: 5000, sectores: 500, privacidad: 60000, terminos: 60000, seo_titulo: 70, seo_descripcion: 200,
 }
 
-const contentError = (message: string) => new SeedError(`contenido.json: ${message}`)
+const contentError = (message: string) => new SheetError(`contenido.json: ${message}`)
 
 function textField(value: unknown, label: string, max: number, required = false): string {
   if (value !== undefined && typeof value !== 'string') throw contentError(`${label} debe ser un texto.`)
@@ -427,6 +159,13 @@ function listField(value: unknown, label: string, max = Infinity): any[] {
     throw contentError(`${label} debe ser una lista${limit}.`)
   }
   return value
+}
+
+/** Foto del sitio: aquí solo direcciones https:// (las propias se suben desde el panel). */
+function imageField(value: unknown, label: string, required = false): string {
+  const url = textField(value, label, 255, required)
+  if (url && !isImageUrl(url)) throw contentError(`${label}: escribe una dirección que empiece por https://.`)
+  return url
 }
 
 /** Las mismas reglas que PUT settings.php. */
@@ -453,6 +192,7 @@ function readSettings(raw: unknown): Record<string, string | boolean> {
         if (['instagram', 'facebook', 'tiktok'].includes(key) && !/^https?:\/\/[^\s<>"\\/?#][^\s<>"\\]*$/i.test(text)) {
           throw contentError(`${key}: escribe la dirección completa, con http:// o https://.`)
         }
+        if (key === 'hero_imagen') imageField(text, key)
       }
       settings[key] = text
     } else {
@@ -472,7 +212,15 @@ function readContent(input: string): Content {
     servicios: listField(raw?.servicios, 'servicios').map((service) => ({
       nombre: textField(service?.nombre, 'el nombre de un servicio', 120, true),
       descripcion: textField(service?.descripcion, 'la descripción de un servicio', 5000),
+      inclusiones: listField(service?.inclusiones, 'inclusiones', 12).map((item) =>
+        textField(item, 'una de las inclusiones', 120, true),
+      ),
       tarifa: textField(service?.tarifa, 'la tarifa de un servicio', 80),
+      imagen: imageField(service?.imagen, 'la imagen de un servicio'),
+    })),
+    eventos: listField(raw?.eventos, 'eventos').map((event) => ({
+      nombre: textField(event?.nombre, 'el nombre de un evento', 120, true),
+      imagen: imageField(event?.imagen, 'la imagen de un evento', true),
     })),
     faqs: listField(raw?.faqs, 'faqs', 50).map((faq) => ({
       pregunta: textField(faq?.pregunta, 'una pregunta de faqs', 255, true),
@@ -538,7 +286,18 @@ function buildSql(profiles: Profile[], content: Content): string {
           provincia: quote(profile.provincia),
           idiomas: quote(profile.idiomas),
           medidas: quote(profile.medidas),
+          genero: quote(profile.genero),
+          talla: quote(profile.talla),
+          calzado: quote(profile.calzado),
+          ojos: quote(profile.ojos),
+          cabello: quote(profile.cabello),
+          especialidades: quote(profile.especialidades),
+          experiencia: quote(profile.experiencia),
           descripcion: quote(profile.descripcion),
+          tarifa: quote(profile.tarifa),
+          viaja: Number(profile.viaja),
+          destacado: Number(profile.destacado),
+          visible: Number(profile.visible),
           orden: i + 1,
         },
         `codigo = ${codigo}`,
@@ -568,10 +327,21 @@ function buildSql(profiles: Profile[], content: Content): string {
     statements.push(
       insertMissing(
         'services',
-        { nombre, descripcion: quote(service.descripcion), tarifa: quote(service.tarifa), orden: i + 1 },
+        {
+          nombre,
+          descripcion: quote(service.descripcion),
+          inclusiones: quote(JSON.stringify(service.inclusiones)),
+          tarifa: quote(service.tarifa),
+          imagen: service.imagen ? quote(service.imagen) : 'NULL',
+          orden: i + 1,
+        },
         `nombre = ${nombre}`,
       ),
     )
+  }
+  for (const [i, event] of content.eventos.entries()) {
+    const nombre = quote(event.nombre)
+    statements.push(insertMissing('events', { nombre, imagen: quote(event.imagen), orden: i + 1 }, `nombre = ${nombre}`))
   }
   for (const [i, faq] of content.faqs.entries()) {
     const pregunta = quote(faq.pregunta)
@@ -595,21 +365,26 @@ function buildSql(profiles: Profile[], content: Content): string {
   ].join('\n')
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
       out: { type: 'string', default: join(ROOT, 'database/seed.sql') },
       uploads: { type: 'string', default: join(ROOT, 'public/uploads') },
+      check: { type: 'boolean', default: false },
     },
   })
-  if (positionals.length !== 1) throw new SeedError('Uso: npm run seed -- <carpeta>')
+  if (positionals.length !== 1) throw new SheetError('Uso: npm run seed -- <carpeta>')
   const input = resolve(positionals[0]!)
 
   // Primero se valida todo; solo después se escribe algo.
-  const profiles = readProfiles(input)
+  const profiles = await readProfiles(input)
   const content = readContent(input)
   const photos = findPhotos(input, profiles)
+  if (values.check) {
+    console.log(`Datos correctos: ${profiles.length} perfiles, ${photos.length} fotos por convertir y ${content.servicios.length} servicios.`)
+    return
+  }
   const sql = buildSql(profiles, content)
   convertPhotos(photos, resolve(values.uploads))
   writeFileSync(values.out, sql)
@@ -618,9 +393,9 @@ function main(): void {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    main()
+    await main()
   } catch (error) {
-    if (!(error instanceof SeedError || error instanceof SyntaxError)) throw error
+    if (!(error instanceof SheetError || error instanceof SyntaxError)) throw error
     console.error(error.message)
     process.exitCode = 1
   }

@@ -33,7 +33,7 @@ describe('perfil', () => {
     expect(decodeURIComponent(wa.getAttribute('href')!)).toContain('Ana Mora')
     const mail = main.getByRole('link', { name: /cotizar por correo/i })
     expect(mail.getAttribute('href')).toMatch(/^mailto:hola@prueba\.mx\?subject=/)
-    expect(main.getByText('172 cm')).toBeInTheDocument()
+    expect(main.getAllByText('1.72 m').length).toBeGreaterThan(0)
   })
 
   it('oculta WhatsApp si no hay número y correo si no hay dirección', async () => {
@@ -76,16 +76,12 @@ describe('perfil', () => {
     expect(await screen.findByText('$1,500 por día')).toBeInTheDocument()
   })
 
-  it('cambia la foto grande al elegir una miniatura', async () => {
+  it('muestra todo el book en la galería, con la principal primero', async () => {
     mockApi(base)
     at('/modelo/ana-mora')
-    const big = await screen.findByRole('img', { name: 'Ana Mora, foto 1 de 2' })
-    expect(big).toHaveAttribute('src', '/uploads/talent/ED-01/a.webp')
-    await userEvent.click(screen.getByRole('button', { name: 'Ver foto 2 de 2' }))
-    expect(screen.getByRole('img', { name: 'Ana Mora, foto 2 de 2' })).toHaveAttribute(
-      'src',
-      '/uploads/talent/ED-01/b.webp',
-    )
+    const first = await screen.findByRole('img', { name: 'Ana Mora, foto 1 de 2' })
+    expect(first.getAttribute('src')).toContain('talent/ED-01/a.webp')
+    expect(screen.getByRole('img', { name: 'Ana Mora, foto 2 de 2' }).getAttribute('src')).toContain('talent/ED-01/b.webp')
   })
 
   it('un perfil inexistente u oculto muestra que no está disponible', async () => {

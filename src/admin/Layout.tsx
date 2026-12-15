@@ -28,8 +28,8 @@ export default function Layout({ onLogout }: { onLogout: () => void }) {
   }
 
   return (
-    <div className="min-h-screen bg-fondo">
-      <header className="sobre-oscuro bg-noche text-white">
+    <div className="min-h-screen bg-papel">
+      <header className="sobre-oscuro bg-tinta text-white">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 px-4 py-2">
           <p className="nombre text-lg">Panel de la agencia</p>
           <div className="flex gap-4">
@@ -48,7 +48,7 @@ export default function Layout({ onLogout }: { onLogout: () => void }) {
                 <NavLink
                   to={item.to}
                   end={item.to === '/admin'}
-                  className="flex min-h-11 items-center rounded-full px-3 font-semibold hover:bg-white/15 aria-[current=page]:bg-white aria-[current=page]:text-noche"
+                  className="flex min-h-11 items-center rounded-full px-3 font-semibold hover:bg-white/15 aria-[current=page]:bg-white aria-[current=page]:text-tinta"
                 >
                   {item.label}
                 </NavLink>

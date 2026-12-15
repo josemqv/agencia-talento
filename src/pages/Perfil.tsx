@@ -1,78 +1,65 @@
-import { useRef, useState } from 'react'
+import { Download } from 'lucide-react'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import FavoriteButton from '../components/FavoriteButton'
-import MobileBar from '../components/MobileBar'
+import CastingButton from '../components/CastingButton'
+import CompCard, { printCompCard } from '../components/CompCard'
+import Lightbox from '../components/Lightbox'
+import Monograma from '../components/Monograma'
 import QuoteButtons from '../components/QuoteButtons'
-import Silhouette from '../components/Silhouette'
-import { useSite, useTitle } from '../components/site'
+import { useSeo, useSite } from '../components/site'
 import { ErrorState, Loading } from '../components/States'
 import { photosMainFirst, uploadUrl } from '../lib/media'
+import { resumen } from '../lib/seo'
+import { metros } from '../lib/texto'
 import type { Category, Talent } from '../lib/types'
 import { useResource } from '../lib/useResource'
 
+/** En el móvil, carrete horizontal; en escritorio, columna con fotos a distinto ancho. */
 function Gallery({ talent }: { talent: Talent }) {
-  const [index, setIndex] = useState(0)
+  const [open, setOpen] = useState<number | null>(null)
   const photos = photosMainFirst(talent.fotos)
-  const touch = useRef(0)
-  if (photos.length === 0) return <Silhouette className="aspect-3/4 w-full" />
-  const position = Math.min(index, photos.length - 1)
-
-  const go = (delta: number) => setIndex((position + delta + photos.length) % photos.length)
-  const ARROW = 'absolute top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-2xl text-noche shadow-md'
+  if (photos.length === 0) return <Monograma nombre={talent.nombre} className="aspect-3/4 w-full" />
   return (
-    <div>
-      <div
-        className="relative"
-        onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
-        onTouchEnd={(e) => {
-          const dx = e.changedTouches[0].clientX - touch.current
-          if (photos.length > 1 && Math.abs(dx) > 40) go(dx < 0 ? 1 : -1)
-        }}
-      >
-        <img
-          src={uploadUrl(photos[position].archivo)}
-          alt={`${talent.nombre}, foto ${position + 1} de ${photos.length}`}
-          className="aspect-3/4 w-full bg-fondo object-cover"
-        />
-        {photos.length > 1 && (
-          <>
-            <button type="button" aria-label="Foto anterior" className={`${ARROW} left-2`} onClick={() => go(-1)}>
-              ‹
-            </button>
-            <button type="button" aria-label="Foto siguiente" className={`${ARROW} right-2`} onClick={() => go(1)}>
-              ›
-            </button>
-          </>
-        )}
-      </div>
-      {photos.length > 1 && (
-        <ul className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-5">
-          {photos.map((photo, i) => (
-            <li key={photo.id}>
+    <>
+      <ul className="flex snap-x snap-mandatory gap-2 overflow-x-auto lg:grid lg:snap-none lg:grid-cols-2 lg:gap-6 lg:overflow-visible">
+        {photos.map((photo, i) => {
+          // Grande, dos pequeñas, grande... y la última grande si quedaría sola.
+          const wide = i % 3 === 0 || (i % 3 === 1 && i === photos.length - 1)
+          return (
+            <li
+              key={photo.id}
+              className={`shrink-0 snap-start ${photos.length > 1 ? 'max-lg:w-[86%] max-lg:max-w-md' : 'max-lg:w-full'} ${wide ? 'lg:col-span-2' : ''}`}
+            >
               <button
                 type="button"
-                aria-label={`Ver foto ${i + 1} de ${photos.length}`}
-                aria-pressed={i === position}
-                onClick={() => setIndex(i)}
-                className="block w-full border-4 border-transparent aria-pressed:border-cobalto"
+                aria-label={`Ampliar foto ${i + 1} de ${photos.length}`}
+                className="group block w-full cursor-zoom-in overflow-hidden bg-linea"
+                onClick={() => setOpen(i)}
               >
-                <img src={uploadUrl(photo.archivo)} alt="" loading="lazy" className="aspect-3/4 w-full object-cover" />
+                <img
+                  src={uploadUrl(photo.archivo, 1200)}
+                  alt={`${talent.nombre}, foto ${i + 1} de ${photos.length}`}
+                  loading={i === 0 ? 'eager' : 'lazy'}
+                  decoding="async"
+                  className="aspect-3/4 w-full object-cover object-top transition duration-700 ease-out group-hover:scale-[1.02]"
+                />
               </button>
             </li>
-          ))}
-        </ul>
-      )}
-    </div>
+          )
+        })}
+      </ul>
+      <Lightbox photos={photos} name={talent.nombre} index={open} onIndex={setOpen} />
+    </>
   )
 }
 
 function Unavailable() {
-  useTitle('Perfil no disponible')
+  useSeo({ title: 'Perfil no disponible' })
   return (
-    <div className="mx-auto max-w-7xl px-4 py-16 sm:px-8">
-      <h1 className="titular text-3xl sm:text-5xl">Este perfil no está disponible</h1>
-      <p className="mt-4 max-w-prose">Puede que ya no esté publicado o que el enlace tenga un error.</p>
-      <Link to="/catalogo" className="btn btn-cobalto mt-6">
+    <div className="marco py-24 lg:py-40">
+      <h1 className="titular text-[clamp(2.5rem,5vw,4.5rem)]">Este perfil no está disponible</h1>
+      <p className="mt-5 max-w-prose text-piedra">Puede que ya no esté publicado o que el enlace tenga un error.</p>
+      <Link to="/catalogo" className="boton mt-10">
         Ver el catálogo
       </Link>
     </div>
@@ -82,51 +69,83 @@ function Unavailable() {
 function Ficha({ talent }: { talent: Talent }) {
   const { settings } = useSite()
   const categories = useResource<Category[]>('categories.php')
-  useTitle(talent.nombre)
+  useSeo({
+    title: talent.nombre,
+    description: resumen(talent.descripcion) || `Perfil de ${talent.nombre}${talent.ciudad && ` en ${talent.ciudad}`}.`,
+    path: `/modelo/${talent.slug}`,
+    image: photosMainFirst(talent.fotos)[0]?.archivo,
+    type: 'profile',
+  })
 
   const category = categories.data?.find((c) => c.id === talent.categoria_id)?.nombre
-  const facts = [
-    ['Estatura', talent.estatura ? `${talent.estatura} cm` : ''],
-    ['Ciudad', talent.ciudad],
-    ['Provincia', talent.provincia],
-    ['Idiomas', talent.idiomas],
+  const place = [talent.ciudad, talent.provincia !== talent.ciudad ? talent.provincia : ''].filter(Boolean).join(', ')
+  const conValor = (rows: [string, string][]) => rows.filter(([, value]) => value)
+  const measures = conValor([
+    ['Estatura', talent.estatura ? metros(talent.estatura) : ''],
+    ['Talla', talent.talla],
     ['Medidas', talent.medidas],
-    ['Categoría', category],
-    ['Código', talent.codigo],
-    ['Tarifa', settings?.mostrar_tarifas ? talent.tarifa : ''],
-  ].filter(([, value]) => value)
+    ['Calzado', talent.calzado],
+    ['Ojos', talent.ojos],
+    ['Cabello', talent.cabello],
+    ['Idiomas', talent.idiomas],
+    ['Ciudad', place],
+  ])
+  const extra = conValor([
+    ['Viajes', talent.viaja ? 'Disponible para viajar' : ''],
+    ['Especialidades', talent.especialidades],
+    ['Tarifa', settings?.mostrar_tarifas ? (talent.tarifa ?? '') : ''],
+  ])
   const url = `${window.location.origin}/modelo/${talent.slug}`
 
   return (
-    <article className="mx-auto max-w-6xl px-4 pt-2 sm:px-8">
-      <Link to="/catalogo" className="enlace inline-flex min-h-11 items-center">
-        Volver al catálogo
-      </Link>
-      <div className="mt-2 grid items-start gap-8 md:grid-cols-2 lg:gap-14">
-        <Gallery talent={talent} />
-        <div className="md:sticky md:top-6">
-          <div className="flex items-start justify-between gap-4">
-            <h1 className="titular text-4xl sm:text-6xl">{talent.nombre}</h1>
-            <FavoriteButton talent={talent} className="shrink-0 border border-borde" />
+    <>
+      <article className="marco grid gap-8 pt-5 pb-20 lg:grid-cols-12 lg:gap-x-16 lg:pt-12 lg:pb-32">
+        <div className="lg:col-span-5">
+          <div className="lg:sticky lg:top-24">
+            <p className="rotulo flex gap-5 text-piedra">
+              {category && <span>{category}</span>}
+              <span>{talent.codigo}</span>
+            </p>
+            <h1 className="titular mt-3 text-[clamp(3.25rem,6.2vw,6rem)]">{talent.nombre}</h1>
+            <dl className="mt-8 border-t border-linea">
+              {[...measures, ...extra].map(([label, value]) => (
+                <div key={label} className="grid grid-cols-[8.5rem_1fr] items-baseline border-b border-linea py-2.5">
+                  <dt className="rotulo text-piedra">{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <CastingButton talent={talent} className="boton boton-lleno grow" />
+              <button type="button" className="boton grow" onClick={() => void printCompCard(talent)}>
+                <Download aria-hidden="true" className="size-4" strokeWidth={1.5} />
+                Descargar comp card (PDF)
+              </button>
+            </div>
+            <QuoteButtons
+              estilo="enlaces"
+              className="mt-3"
+              asunto={`Cotización: ${talent.nombre} (${talent.codigo})`}
+              mensaje={`Hola, quiero cotizar a ${talent.nombre} (código ${talent.codigo}).\n${url}`}
+            />
+            {talent.descripcion && <p className="mt-8 max-w-prose whitespace-pre-line">{talent.descripcion}</p>}
+            {talent.experiencia && (
+              <section className="mt-6 max-w-prose">
+                <h2 className="rotulo text-piedra">Experiencia</h2>
+                <p className="mt-1 whitespace-pre-line">{talent.experiencia}</p>
+              </section>
+            )}
+            <Link to="/catalogo" className="enlace mt-6 text-piedra">
+              Volver al catálogo
+            </Link>
           </div>
-          <dl className="mt-6 grid grid-cols-2 gap-x-6 border-t-4 border-cobalto">
-            {facts.map(([label, value]) => (
-              <div key={label} className="border-b border-borde py-3">
-                <dt className="text-sm text-grafito">{label}</dt>
-                <dd className="nombre text-lg">{value}</dd>
-              </div>
-            ))}
-          </dl>
-          <QuoteButtons
-            className="mt-6"
-            asunto={`Cotización: ${talent.nombre} (${talent.codigo})`}
-            mensaje={`Hola, quiero cotizar a ${talent.nombre} (código ${talent.codigo}).\n${url}`}
-          />
-          {talent.descripcion && <p className="mt-8 max-w-prose whitespace-pre-line">{talent.descripcion}</p>}
         </div>
-      </div>
-      <MobileBar mensaje={`Hola, quiero cotizar a ${talent.nombre} (código ${talent.codigo}).\n${url}`} />
-    </article>
+        <div className="min-w-0 max-lg:order-first lg:col-span-7">
+          <Gallery talent={talent} />
+        </div>
+      </article>
+      <CompCard talent={talent} facts={measures} category={category} />
+    </>
   )
 }
 
@@ -137,7 +156,7 @@ export default function Perfil() {
   if (talent.error?.status === 404) return <Unavailable />
   if (talent.error) {
     return (
-      <div className="mx-auto max-w-7xl px-4 sm:px-8">
+      <div className="marco">
         <ErrorState message={talent.error.message} onRetry={talent.reload} />
       </div>
     )

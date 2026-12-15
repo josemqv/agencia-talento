@@ -28,7 +28,7 @@ const open = (path: string) => {
 beforeEach(() => localStorage.clear())
 
 describe('filtros', () => {
-  const none = { buscar: '', provincia: '', idioma: '', estatura: 0 }
+  const none = { buscar: '', provincia: '', idioma: '', estatura: 0, genero: '', especialidad: '' }
 
   it('busca sin tildes y filtra por provincia, idioma y estatura', () => {
     const names = (f: Partial<typeof none>) => filtrar([ana, luis], { ...none, ...f }).map((t) => t.nombre)
@@ -45,26 +45,28 @@ describe('filtros', () => {
   })
 })
 
-describe('favoritos', () => {
-  it('se marcan y se envían juntos por WhatsApp', async () => {
+describe('casting', () => {
+  it('se añaden perfiles y se envían juntos por WhatsApp con enlace compartible', async () => {
     const user = userEvent.setup()
     open('/catalogo')
-    await user.click(await screen.findByRole('button', { name: 'Favorito: Ana Mora' }))
-    await user.click(screen.getByRole('button', { name: 'Favorito: Luis Paz' }))
-    await user.click(screen.getByRole('link', { name: 'Favoritos (2)' }))
+    await user.click(await screen.findByRole('button', { name: 'Añadir al casting: Ana Mora' }))
+    await user.click(screen.getByRole('button', { name: 'Añadir al casting: Luis Paz' }))
+    await user.click(screen.getByRole('button', { name: 'Casting (2)' }))
 
-    expect(await screen.findByText('2 perfiles elegidos')).toBeTruthy()
-    const link = within(screen.getByRole('main')).getByRole('link', { name: 'Cotizar por WhatsApp' }) as HTMLAnchorElement
+    const drawer = await screen.findByRole('dialog', { name: 'Tu casting' })
+    const link = within(drawer).getByRole('link', { name: 'Enviar por WhatsApp' }) as HTMLAnchorElement
     const text = decodeURIComponent(link.href)
-    expect(text).toContain('/modelo/ana-mora')
-    expect(text).toContain('/modelo/luis-paz')
+    expect(text).toContain('Ana Mora (ED-01)')
+    expect(text).toContain('Luis Paz (MO-01)')
+    expect(text).toContain('casting=ED-01,MO-01')
   })
 
-  it('el perfil tiene barra de WhatsApp y flechas de foto', async () => {
+  it('el perfil abre las fotos a pantalla completa y tiene WhatsApp flotante', async () => {
     const user = userEvent.setup()
     open('/modelo/ana-mora')
+    await user.click(await screen.findByRole('button', { name: 'Ampliar foto 1 de 2' }))
     await user.click(await screen.findByRole('button', { name: 'Foto siguiente' }))
-    expect(screen.getByRole('img', { name: 'Ana Mora, foto 2 de 2' })).toBeTruthy()
+    expect(screen.getAllByRole('img', { name: 'Ana Mora, foto 2 de 2' }).length).toBeGreaterThan(0)
     expect(screen.getByRole('link', { name: 'Escribir por WhatsApp' })).toBeTruthy()
   })
 })

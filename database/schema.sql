@@ -40,6 +40,15 @@ CREATE TABLE IF NOT EXISTS talent (
   provincia VARCHAR(40) NOT NULL DEFAULT '',
   idiomas VARCHAR(120) NOT NULL DEFAULT '' COMMENT 'separados por comas',
   medidas VARCHAR(80) NOT NULL DEFAULT '',
+  genero VARCHAR(20) NOT NULL DEFAULT '',
+  talla VARCHAR(20) NOT NULL DEFAULT '',
+  calzado VARCHAR(20) NOT NULL DEFAULT '',
+  ojos VARCHAR(40) NOT NULL DEFAULT '',
+  cabello VARCHAR(40) NOT NULL DEFAULT '',
+  especialidades VARCHAR(255) NOT NULL DEFAULT '' COMMENT 'separadas por comas',
+  experiencia TEXT NOT NULL DEFAULT (''),
+  viaja TINYINT(1) NOT NULL DEFAULT 0,
+  destacado TINYINT(1) NOT NULL DEFAULT 0,
   descripcion TEXT NOT NULL DEFAULT (''),
   tarifa VARCHAR(80) NOT NULL DEFAULT '',
   visible TINYINT(1) NOT NULL DEFAULT 1,
@@ -56,6 +65,15 @@ CREATE TABLE IF NOT EXISTS talent (
 ALTER TABLE talent ADD COLUMN IF NOT EXISTS provincia VARCHAR(40) NOT NULL DEFAULT '' AFTER estatura;
 ALTER TABLE talent ADD COLUMN IF NOT EXISTS idiomas VARCHAR(120) NOT NULL DEFAULT '' COMMENT 'separados por comas' AFTER provincia;
 ALTER TABLE talent ADD COLUMN IF NOT EXISTS medidas VARCHAR(80) NOT NULL DEFAULT '' AFTER idiomas;
+ALTER TABLE talent ADD COLUMN IF NOT EXISTS genero VARCHAR(20) NOT NULL DEFAULT '' AFTER medidas;
+ALTER TABLE talent ADD COLUMN IF NOT EXISTS talla VARCHAR(20) NOT NULL DEFAULT '' AFTER genero;
+ALTER TABLE talent ADD COLUMN IF NOT EXISTS calzado VARCHAR(20) NOT NULL DEFAULT '' AFTER talla;
+ALTER TABLE talent ADD COLUMN IF NOT EXISTS ojos VARCHAR(40) NOT NULL DEFAULT '' AFTER calzado;
+ALTER TABLE talent ADD COLUMN IF NOT EXISTS cabello VARCHAR(40) NOT NULL DEFAULT '' AFTER ojos;
+ALTER TABLE talent ADD COLUMN IF NOT EXISTS especialidades VARCHAR(255) NOT NULL DEFAULT '' COMMENT 'separadas por comas' AFTER cabello;
+ALTER TABLE talent ADD COLUMN IF NOT EXISTS experiencia TEXT NOT NULL DEFAULT ('') AFTER especialidades;
+ALTER TABLE talent ADD COLUMN IF NOT EXISTS viaja TINYINT(1) NOT NULL DEFAULT 0 AFTER experiencia;
+ALTER TABLE talent ADD COLUMN IF NOT EXISTS destacado TINYINT(1) NOT NULL DEFAULT 0 AFTER viaja;
 
 -- Nunca se consulta en respuestas públicas.
 CREATE TABLE IF NOT EXISTS talent_private (
@@ -68,7 +86,7 @@ CREATE TABLE IF NOT EXISTS talent_private (
 CREATE TABLE IF NOT EXISTS photos (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   talent_id INT UNSIGNED NOT NULL,
-  archivo VARCHAR(255) NOT NULL COMMENT 'ruta relativa a uploads/',
+  archivo VARCHAR(255) NOT NULL COMMENT 'ruta relativa a uploads/ o dirección https:// (datos de ejemplo)',
   principal TINYINT(1) NOT NULL DEFAULT 0,
   orden INT NOT NULL DEFAULT 0,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -80,11 +98,14 @@ CREATE TABLE IF NOT EXISTS services (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   nombre VARCHAR(120) NOT NULL,
   descripcion TEXT NOT NULL DEFAULT (''),
+  inclusiones TEXT NOT NULL DEFAULT ('[]') COMMENT 'JSON [texto]',
   tarifa VARCHAR(80) NOT NULL DEFAULT '',
-  imagen VARCHAR(255) NULL COMMENT 'ruta relativa a uploads/',
+  imagen VARCHAR(255) NULL COMMENT 'ruta relativa a uploads/ o dirección https://',
   visible TINYINT(1) NOT NULL DEFAULT 1,
   orden INT NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+ALTER TABLE services ADD COLUMN IF NOT EXISTS inclusiones TEXT NOT NULL DEFAULT ('[]') COMMENT 'JSON [texto]' AFTER descripcion;
 
 -- Galería de trabajos realizados.
 CREATE TABLE IF NOT EXISTS events (
@@ -109,10 +130,27 @@ CREATE TABLE IF NOT EXISTS settings (
   tiktok VARCHAR(255) NOT NULL DEFAULT '',
   hero_titulo VARCHAR(160) NOT NULL DEFAULT '',
   hero_texto TEXT NOT NULL DEFAULT (''),
+  hero_imagen VARCHAR(255) NULL COMMENT 'ruta relativa a uploads/ o dirección https://',
   sobre_texto TEXT NOT NULL DEFAULT (''),
   metricas TEXT NOT NULL DEFAULT ('[]') COMMENT 'JSON [{etiqueta, valor}]',
-  mostrar_tarifas TINYINT(1) NOT NULL DEFAULT 0
+  mostrar_tarifas TINYINT(1) NOT NULL DEFAULT 0,
+  sectores VARCHAR(500) NOT NULL DEFAULT '' COMMENT 'separados por comas',
+  privacidad MEDIUMTEXT NOT NULL DEFAULT (''),
+  terminos MEDIUMTEXT NOT NULL DEFAULT (''),
+  seo_titulo VARCHAR(70) NOT NULL DEFAULT '',
+  seo_descripcion VARCHAR(200) NOT NULL DEFAULT '',
+  ga4_id VARCHAR(20) NOT NULL DEFAULT '',
+  pixel_id VARCHAR(20) NOT NULL DEFAULT ''
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS hero_imagen VARCHAR(255) NULL COMMENT 'ruta relativa a uploads/ o dirección https://' AFTER hero_texto;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS sectores VARCHAR(500) NOT NULL DEFAULT '' COMMENT 'separados por comas';
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS privacidad MEDIUMTEXT NOT NULL DEFAULT ('');
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS terminos MEDIUMTEXT NOT NULL DEFAULT ('');
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS seo_titulo VARCHAR(70) NOT NULL DEFAULT '';
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS seo_descripcion VARCHAR(200) NOT NULL DEFAULT '';
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS ga4_id VARCHAR(20) NOT NULL DEFAULT '';
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS pixel_id VARCHAR(20) NOT NULL DEFAULT '';
 
 INSERT IGNORE INTO settings (id) VALUES (1);
 

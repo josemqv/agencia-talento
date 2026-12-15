@@ -5,7 +5,7 @@ import { ErrorMessage, PANEL, TextField } from './ui'
 /** Marco de las pantallas sin sesión: acceso e instalación. */
 export function AuthScreen({ title, intro, children }: { title: string; intro?: string; children: ReactNode }) {
   return (
-    <main className="grid min-h-screen content-center justify-items-center bg-cobalto px-4 py-10">
+    <main className="grid min-h-screen content-center justify-items-center bg-tinta px-4 py-10">
       <div className={`${PANEL} w-full max-w-md`}>
         <h1 className="titular text-3xl">{title}</h1>
         {intro && <p className="mt-2">{intro}</p>}
@@ -47,7 +47,7 @@ export default function Login({ expired, onLogin }: { expired?: boolean; onLogin
         <TextField label="Usuario" value={usuario} onChange={setUsuario} autoComplete="username" autoCapitalize="none" required autoFocus />
         <TextField label="Contraseña" type="password" value={password} onChange={setPassword} autoComplete="current-password" required />
         <ErrorMessage>{error}</ErrorMessage>
-        <button type="submit" className="btn btn-cobalto" aria-disabled={busy}>
+        <button type="submit" className="btn btn-tinta" aria-disabled={busy}>
           Entrar
         </button>
       </form>

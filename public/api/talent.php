@@ -10,7 +10,8 @@ require __DIR__ . '/lib/content.php';
 function talent_list(bool $admin, array $where = [], array $params = [], ?bool $withRate = null): array
 {
     $columns = 't.id, t.codigo, t.slug, t.nombre, t.categoria_id, t.ciudad, t.estatura, t.descripcion, t.tarifa,'
-        . ' t.provincia, t.idiomas, t.medidas, t.visible, t.orden';
+        . ' t.provincia, t.idiomas, t.medidas, t.genero, t.talla, t.calzado, t.ojos, t.cabello,'
+        . ' t.especialidades, t.experiencia, t.viaja, t.destacado, t.visible, t.orden';
     $from = 'talent t';
     if ($admin) {
         $columns .= ", COALESCE(p.telefono, '') AS telefono, COALESCE(p.email, '') AS email";
@@ -24,7 +25,9 @@ function talent_list(bool $admin, array $where = [], array $params = [], ?bool $
     $photos = photos_of(array_column($rows, 'id'));
     $withRate ??= $admin || show_rates();
     return array_map(function (array $row) use ($admin, $photos, $withRate): array {
-        $row['visible'] = (bool) $row['visible'];
+        foreach (['visible', 'viaja', 'destacado'] as $flag) {
+            $row[$flag] = (bool) $row[$flag];
+        }
         $row['fotos'] = $photos[$row['id']] ?? [];
         if ($admin) {
             $row['contacto'] = ['telefono' => $row['telefono'], 'email' => $row['email']];
@@ -69,7 +72,9 @@ function talent_fields(bool $creating): array
         $fields['nombre'] = text_value($body['nombre'] ?? '', 'Nombre', 120, true);
     }
     $texts = ['ciudad' => ['Ciudad', 80], 'descripcion' => ['Descripción', 5000], 'tarifa' => ['Tarifa', 80],
-        'provincia' => ['Provincia', 40], 'idiomas' => ['Idiomas', 120], 'medidas' => ['Medidas', 80]];
+        'provincia' => ['Provincia', 40], 'idiomas' => ['Idiomas', 120], 'medidas' => ['Medidas', 80],
+        'genero' => ['Género', 20], 'talla' => ['Talla', 20], 'calzado' => ['Calzado', 20], 'ojos' => ['Ojos', 40],
+        'cabello' => ['Cabello', 40], 'especialidades' => ['Especialidades', 255], 'experiencia' => ['Experiencia', 5000]];
     foreach ($texts as $name => [$label, $max]) {
         if (array_key_exists($name, $body)) {
             $fields[$name] = text_value($body[$name], $label, $max);
@@ -92,8 +97,10 @@ function talent_fields(bool $creating): array
         }
         $fields['categoria_id'] = $category;
     }
-    if (array_key_exists('visible', $body)) {
-        $fields['visible'] = bool_value($body['visible'], 'Visible');
+    foreach (['visible' => 'Visible', 'viaja' => 'Disponible para viajar', 'destacado' => 'Destacado'] as $name => $label) {
+        if (array_key_exists($name, $body)) {
+            $fields[$name] = bool_value($body[$name], $label);
+        }
     }
     return $fields;
 }

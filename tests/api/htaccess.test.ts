@@ -21,7 +21,7 @@ interface Request {
   rewrite?: boolean
 }
 
-const DIST = ['index.html', 'modelo.php', 'api/talent.php', 'api/lib/db.php', 'api/config.php', 'assets/app.js']
+const DIST = ['index.html', 'modelo.php', 'sitemap.php', 'robots.php', 'api/talent.php', 'api/lib/db.php', 'api/config.php', 'assets/app.js']
 
 /** "403", "301 <url>", o el archivo que acaba sirviéndose. */
 function route(path: string, request: Request = {}): string {
@@ -124,8 +124,19 @@ describe('.htaccess', () => {
     }
   })
 
+  it('manda las páginas públicas a modelo.php, para que lleven sus etiquetas', () => {
+    for (const path of ['/', '/catalogo', '/catalogo/', '/servicios', '/agencia', '/postulate', '/privacidad', '/terminos', '/portada.jpg']) {
+      expect(route(path)).toBe('modelo.php')
+    }
+  })
+
+  it('genera el mapa del sitio y robots.txt con PHP', () => {
+    expect(route('/sitemap.xml')).toBe('sitemap.php')
+    expect(route('/robots.txt')).toBe('robots.php')
+  })
+
   it('manda las rutas de la aplicación a index.html', () => {
-    for (const path of ['/', '/catalogo', '/servicios', '/admin', '/admin/ajustes', '/no-existe']) {
+    for (const path of ['/admin', '/admin/ajustes', '/seleccion', '/no-existe']) {
       expect(route(path)).toBe('index.html')
     }
   })
@@ -143,7 +154,7 @@ describe('.htaccess', () => {
   it('redirige a HTTPS solo cuando la petición llegó sin cifrar', () => {
     expect(route('/modelo/ana', { https: false })).toBe('301 https://agencia.example/modelo/ana')
     expect(route('/', { https: false, proto: 'http' })).toBe('301 https://agencia.example/')
-    expect(route('/catalogo', { https: false, proto: 'https' })).toBe('index.html')
-    expect(route('/catalogo', { https: false, host: 'localhost:8080' })).toBe('index.html')
+    expect(route('/catalogo', { https: false, proto: 'https' })).toBe('modelo.php')
+    expect(route('/catalogo', { https: false, host: 'localhost:8080' })).toBe('modelo.php')
   })
 })

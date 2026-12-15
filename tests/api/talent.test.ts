@@ -56,6 +56,20 @@ function addPhoto(talentId: number, archivo: string, orden: number, principal = 
 const contacto = { telefono: '+57 300 000 0000', email: 'ana@example.com' }
 
 describe('lectura', () => {
+  it('guarda medidas, especialidades, viaja y destacado, y los valida', async () => {
+    const fields = {
+      genero: 'Femenino', talla: 'S', calzado: '37', ojos: 'Café', cabello: 'Negro', especialidades: 'Pasarela, Editorial',
+      experiencia: 'Cinco años', viaja: true, destacado: true,
+    }
+    const created = await create({ codigo: 'T-1', nombre: 'Ana', ...fields })
+    expect(created).toMatchObject(fields)
+    const path = `talent.php?id=${created.id}`
+    expect((await admin.put(path, { destacado: false })).data).toMatchObject({ ...fields, destacado: false })
+    for (const bad of [{ talla: 'x'.repeat(21) }, { especialidades: 'x'.repeat(256) }, { viaja: 'sí' }, { destacado: 1 }]) {
+      expect((await admin.put(path, bad)).status, JSON.stringify(bad)).toBe(422)
+    }
+  })
+
   it('crea con la forma de Talent y los valores por defecto', async () => {
     const created = await create({ codigo: 'T-1', nombre: '  Ana Mora ' })
     expect(created).toEqual({
@@ -68,7 +82,7 @@ describe('lectura', () => {
       estatura: null,
       provincia: '',
       idiomas: '',
-      medidas: '',
+      medidas: '', genero: '', talla: '', calzado: '', ojos: '', cabello: '', especialidades: '', experiencia: '', viaja: false, destacado: false,
       descripcion: '',
       tarifa: '',
       visible: true,

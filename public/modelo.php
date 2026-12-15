@@ -1,59 +1,34 @@
 <?php
-// Vista previa de /modelo/<slug> al compartir el enlace (WhatsApp, redes).
-// Entrega el index.html compilado con el título, la descripción y la foto del
-// perfil, y la foto en JPEG en /modelo/<slug>/og.jpg (WhatsApp no muestra de
-// forma fiable las vistas previas en WebP). Solo lee datos públicos: un perfil
-// oculto responde igual que uno que no existe.
+// Páginas públicas con su título, descripción y foto para buscadores y para la
+// vista previa al compartir el enlace (WhatsApp, redes). Entrega el index.html
+// compilado con esas etiquetas. Las fotos propias se dan en JPEG, en
+// /modelo/<slug>/og.jpg y /portada.jpg (WhatsApp no muestra de forma fiable las
+// vistas previas en WebP). Solo lee datos públicos: un perfil oculto responde igual
+// que uno que no existe.
 
-require __DIR__ . '/api/lib/db.php';
+require __DIR__ . '/api/lib/site.php';
 
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
 
 const OG_MAX_SIDE = 1200;
-const DEFAULT_NAME = 'Agencia de talento'; // El mismo que src/components/site.ts.
-
-function escape(string $text): string
-{
-    return htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
-}
 
 /**
- * Origen para las direcciones absolutas: base_url de config.php o, si falta, la
- * cabecera Host solo si tiene forma de dominio. null si no hay ninguno fiable.
+ * Datos de una foto guardada: ['url'] si es una dirección https:// (datos de ejemplo)
+ * o, si está dentro de uploads/, el tamaño que tendrá su versión JPEG. null si no
+ * se puede usar.
  */
-function base_url(array $config): ?string
+function preview_image(string $stored): ?array
 {
-    $base = rtrim(trim((string) ($config['base_url'] ?? '')), '/');
-    if (preg_match('#\Ahttps?://[A-Za-z0-9.-]+(:\d{1,5})?\z#', $base)) {
-        return $base;
+    if (preg_match('#\Ahttps://[^\s"<>]+\z#', $stored)) {
+        $unsplash = str_starts_with($stored, 'https://images.unsplash.com/');
+        return ['url' => $unsplash ? strtok($stored, '?') . '?w=1200&q=80&fm=jpg&fit=max' : $stored];
     }
-    if ($base !== '') {
-        error_log('base_url de config.php no es válida (ejemplo: https://tudominio.com).');
-    }
-    $host = $_SERVER['HTTP_HOST'] ?? '';
-    if (!preg_match('#\A[A-Za-z0-9.-]{1,253}(:\d{1,5})?\z#', $host)) {
-        return null;
-    }
-    return (is_https() ? 'https://' : 'http://') . $host;
-}
-
-/**
- * Foto principal del perfil, siempre dentro de uploads/, con el tamaño que
- * tendrá su versión JPEG. null si no hay una utilizable.
- */
-function preview_photo(int $talentId): ?array
-{
-    $query = db()->prepare(
-        'SELECT id, archivo FROM photos WHERE talent_id = ? ORDER BY principal DESC, orden, id LIMIT 1'
-    );
-    $query->execute([$talentId]);
-    $photo = $query->fetch();
     $root = realpath(uploads_dir());
-    if (!$photo || $root === false) {
+    if ($stored === '' || $root === false) {
         return null;
     }
-    $file = realpath($root . '/' . $photo['archivo']);
+    $file = realpath($root . '/' . $stored);
     if ($file === false || !str_starts_with($file, $root . DIRECTORY_SEPARATOR) || !is_file($file)) {
         return null;
     }
@@ -63,12 +38,32 @@ function preview_photo(int $talentId): ?array
     }
     $scale = min(1, OG_MAX_SIDE / max($width, $height));
     return [
-        'id' => $photo['id'],
         'file' => $file,
         'source' => [$width, $height],
         'width' => max(1, (int) round($width * $scale)),
         'height' => max(1, (int) round($height * $scale)),
     ];
+}
+
+/** Foto principal del perfil. */
+function profile_photo(int $talentId): ?array
+{
+    $query = db()->prepare(
+        'SELECT id, archivo FROM photos WHERE talent_id = ? ORDER BY principal DESC, orden, id LIMIT 1'
+    );
+    $query->execute([$talentId]);
+    $photo = $query->fetch();
+    $image = $photo ? preview_image($photo['archivo']) : null;
+    return $image ? $image + ['version' => $photo['id']] : null;
+}
+
+/** Foto de portada; si no hay, la del primer evento publicado. */
+function cover_photo(): ?array
+{
+    $stored = db()->query('SELECT hero_imagen FROM settings WHERE id = 1')->fetchColumn()
+        ?: db()->query('SELECT imagen FROM events WHERE visible = 1 AND imagen IS NOT NULL ORDER BY orden, id LIMIT 1')->fetchColumn();
+    $image = $stored ? preview_image($stored) : null;
+    return $image ? $image + ['version' => substr(md5($stored), 0, 8)] : null;
 }
 
 function send_jpeg(array $photo): never
@@ -97,87 +92,162 @@ function with_head(string $html, ?string $title, array $tags): string
     }
     $lines = '';
     foreach ($tags as [$attribute, $key, $value]) {
-        $lines .= sprintf("  <meta %s=\"%s\" content=\"%s\" />\n  ", $attribute, $key, escape((string) $value));
+        $lines .= $attribute === 'rel'
+            ? sprintf("  <link rel=\"%s\" href=\"%s\" />\n  ", $key, escape((string) $value))
+            : sprintf("  <meta %s=\"%s\" content=\"%s\" />\n  ", $attribute, $key, escape((string) $value));
     }
     $end = strpos($html, '</head>');
     return $end === false ? $html : substr_replace($html, $lines, $end, 0);
 }
 
-function profile_page(array $profile, array $config, string $html): string
-{
-    $agency = db()->query('SELECT nombre_agencia FROM settings WHERE id = 1')->fetchColumn() ?: DEFAULT_NAME;
-    $title = "{$profile['nombre']} | $agency";
-    $description = trim((string) preg_replace('/\s+/u', ' ', $profile['descripcion']));
-    if ($description === '') {
-        $city = $profile['ciudad'] === '' ? '' : " en {$profile['ciudad']}";
-        $description = "Perfil de {$profile['nombre']}$city. Cotiza con $agency.";
+/** Etiquetas comunes. $photo, de preview_image(); $imagePath, dónde se sirve si es propia. */
+function head_tags(
+    ?string $base,
+    string $path,
+    string $type,
+    string $agency,
+    string $title,
+    string $description,
+    ?array $photo,
+    string $imagePath,
+    string $alt,
+): array {
+    if ($base === null) {
+        $photo = null;
     }
-    if (mb_strlen($description) > 160) {
-        $description = rtrim(mb_substr($description, 0, 159)) . '…';
-    }
-
-    $base = base_url($config);
-    $photo = $base === null ? null : preview_photo($profile['id']);
     $tags = [
         ['name', 'description', $description],
-        ['property', 'og:type', 'website'],
+        ['property', 'og:type', $type],
+        ['property', 'og:locale', 'es_LA'],
         ['property', 'og:site_name', $agency],
         ['property', 'og:title', $title],
         ['property', 'og:description', $description],
         ['name', 'twitter:card', $photo ? 'summary_large_image' : 'summary'],
+        ['name', 'twitter:title', $title],
+        ['name', 'twitter:description', $description],
     ];
     if ($base !== null) {
-        $url = "$base/modelo/{$profile['slug']}";
-        $tags[] = ['property', 'og:url', $url];
-        if ($photo) {
-            array_push(
-                $tags,
-                // ?v= cambia con la foto principal para que no se quede la anterior en caché.
-                ['property', 'og:image', "$url/og.jpg?v={$photo['id']}"],
-                ['property', 'og:image:type', 'image/jpeg'],
-                ['property', 'og:image:width', $photo['width']],
-                ['property', 'og:image:height', $photo['height']],
-                ['property', 'og:image:alt', $profile['nombre']],
-            );
-        }
+        $tags[] = ['rel', 'canonical', $base . $path];
+        $tags[] = ['property', 'og:url', $base . $path];
     }
-    return with_head($html, $title, $tags);
+    if ($photo) {
+        // ?v= cambia con la foto para que no se quede la anterior en caché.
+        $image = $photo['url'] ?? "$base$imagePath?v={$photo['version']}";
+        array_push($tags, ['property', 'og:image', $image], ['property', 'og:image:type', 'image/jpeg']);
+        if (isset($photo['width'])) {
+            array_push($tags, ['property', 'og:image:width', $photo['width']], ['property', 'og:image:height', $photo['height']]);
+        }
+        array_push($tags, ['property', 'og:image:alt', $alt], ['name', 'twitter:image', $image]);
+    }
+    return $tags;
+}
+
+/** Una línea de como máximo 160 caracteres. */
+function summary(string $text): string
+{
+    $text = trim((string) preg_replace('/\s+/u', ' ', $text));
+    return mb_strlen($text) > 160 ? rtrim(mb_substr($text, 0, 159)) . '…' : $text;
+}
+
+function site_settings(): array
+{
+    $settings = db()->query(
+        'SELECT nombre_agencia, seo_titulo, seo_descripcion, hero_texto FROM settings WHERE id = 1'
+    )->fetch() ?: [];
+    $settings['nombre_agencia'] = ($settings['nombre_agencia'] ?? '') ?: DEFAULT_NAME;
+    return $settings;
+}
+
+function profile_page(array $profile, array $config, string $html): string
+{
+    $agency = site_settings()['nombre_agencia'];
+    $title = "{$profile['nombre']} | $agency";
+    $description = summary($profile['descripcion']);
+    if ($description === '') {
+        $city = $profile['ciudad'] === '' ? '' : " en {$profile['ciudad']}";
+        $description = summary("Perfil de {$profile['nombre']}$city. Cotiza con $agency.");
+    }
+    $path = "/modelo/{$profile['slug']}";
+    return with_head($html, $title, head_tags(
+        base_url($config),
+        $path,
+        'profile',
+        $agency,
+        $title,
+        $description,
+        profile_photo($profile['id']),
+        "$path/og.jpg",
+        $profile['nombre'],
+    ));
+}
+
+/** Portada, catálogo, servicios... */
+function static_page(string $path, array $config, string $html): string
+{
+    $settings = site_settings();
+    $agency = $settings['nombre_agencia'];
+    [$name, $description] = PAGES[$path];
+    $title = $name === null ? ($settings['seo_titulo'] ?: $agency) : "$name | $agency";
+    $description ??= $settings['seo_descripcion'] ?: summary($settings['hero_texto']) ?: $agency;
+    return with_head($html, $title, head_tags(
+        base_url($config),
+        $path,
+        'website',
+        $agency,
+        $title,
+        $description,
+        cover_photo(),
+        '/portada.jpg',
+        $agency,
+    ));
+}
+
+/** [estado, página con sus etiquetas o null]. Una foto se envía y termina. */
+function resolve_page(string $path, array $config, string $index): array
+{
+    if ($path === '/portada.jpg') {
+        $photo = cover_photo();
+        isset($photo['file']) && send_jpeg($photo);
+        return [404, null];
+    }
+    if (isset(PAGES[$path])) {
+        return [200, static_page($path, $config, (string) file_get_contents($index))];
+    }
+    if (!preg_match('#\A/modelo/([A-Za-z0-9-]{1,140})(?:/(og\.jpg)?)?\z#', $path, $match)) {
+        return [404, null];
+    }
+    $query = db()->prepare('SELECT id, slug, nombre, ciudad, descripcion FROM talent WHERE slug = ? AND visible = 1');
+    $query->execute([$match[1]]);
+    $profile = $query->fetch();
+    if (!$profile) {
+        return [404, null];
+    }
+    if (isset($match[2])) {
+        $photo = profile_photo($profile['id']);
+        isset($photo['file']) && send_jpeg($photo);
+        return [404, null];
+    }
+    return [200, profile_page($profile, $config, (string) file_get_contents($index))];
 }
 
 function serve(): void
 {
     $path = (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
-    preg_match('#\A/modelo/([A-Za-z0-9-]{1,140})(?:/(og\.jpg)?)?\z#', $path, $match);
-    $slug = $match[1] ?? null;
-    $wantsImage = isset($match[2]);
+    // La barra final no distingue páginas, salvo en la portada.
+    $path = $path === '/' ? $path : (rtrim($path, '/') ?: '/');
 
     // index_html solo lo cambian las pruebas: en el hosting está junto a este archivo.
     $index = __DIR__ . '/index.html';
-    $profile = false;
     $page = null;
     try {
         $config = config();
         $index = $config['index_html'] ?? $index;
-        if ($slug !== null) {
-            $query = db()->prepare(
-                'SELECT id, slug, nombre, ciudad, descripcion FROM talent WHERE slug = ? AND visible = 1'
-            );
-            $query->execute([$slug]);
-            $profile = $query->fetch();
-        }
-        if ($profile && $wantsImage) {
-            $photo = preview_photo($profile['id']);
-            if ($photo) {
-                send_jpeg($photo);
-            }
-        } elseif ($profile) {
-            $page = profile_page($profile, $config, (string) file_get_contents($index));
-        }
-        $status = $page === null ? 404 : 200;
+        [$status, $page] = resolve_page($path, $config, $index);
     } catch (Throwable $e) {
         // El detalle solo va al registro; la aplicación mostrará su propio aviso.
         error_log(sprintf('%s: %s en %s:%d', $e::class, $e->getMessage(), $e->getFile(), $e->getLine()));
-        $status = 503;
+        // Las páginas fijas siguen existiendo sin base de datos (o antes de instalar).
+        $status = isset(PAGES[$path]) ? 200 : 503;
     }
 
     $html = $page ?? @file_get_contents($index);

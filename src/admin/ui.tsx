@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 
 export const INPUT =
-  'mt-1 block w-full min-h-11 rounded-md border border-borde bg-white px-3 py-2 text-base read-only:bg-fondo'
+  'mt-1 block w-full min-h-11 rounded-md border border-borde bg-white px-3 py-2 text-base read-only:bg-papel'
 export const PANEL = 'rounded-lg bg-white p-4 sm:p-6'
 export const SMALL = 'btn text-sm'
 
@@ -56,7 +56,7 @@ export function Field({ label, hint, children }: FieldProps) {
       </label>
       {children({ id, 'aria-describedby': hint ? hintId : undefined })}
       {hint && (
-        <p id={hintId} className="mt-1 text-sm text-grafito">
+        <p id={hintId} className="mt-1 text-sm text-piedra">
           {hint}
         </p>
       )}
@@ -99,7 +99,7 @@ export function TextArea({ label, hint, value, onChange, ...input }: AreaProps) 
 export function Checkbox({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) {
   return (
     <label className="flex min-h-11 items-center gap-3 font-semibold">
-      <input type="checkbox" className="size-6 accent-cobalto" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" className="size-6 accent-tinta" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       {label}
     </label>
   )
@@ -118,7 +118,7 @@ export function Success({ children }: { children: ReactNode }) {
   const [shown, setShown] = useState<ReactNode>(null)
   useEffect(() => setShown(children), [children])
   return (
-    <p role="status" className={shown ? 'rounded-md border-l-8 border-whats bg-white p-3 font-semibold text-whats' : 'sr-only'}>
+    <p role="status" className={shown ? 'rounded-md border-l-8 border-exito bg-white p-3 font-semibold text-exito' : 'sr-only'}>
       {shown}
     </p>
   )
@@ -135,7 +135,7 @@ export function VisibleSwitch({ name, checked, onToggle }: { name: string; check
       onClick={onToggle}
       className="group flex min-h-11 items-center gap-2 text-sm font-semibold"
     >
-      <span className="flex h-7 w-12 items-center rounded-full bg-grafito p-1 group-aria-checked:justify-end group-aria-checked:bg-cobalto">
+      <span className="flex h-7 w-12 items-center rounded-full bg-piedra p-1 group-aria-checked:justify-end group-aria-checked:bg-tinta">
         <span className="size-5 rounded-full bg-white" />
       </span>
       <span>Visible</span>
@@ -209,7 +209,7 @@ export function ConfirmDialog({ title, children, onConfirm, onCancel, confirmLab
         event.preventDefault()
         onCancel()
       }}
-      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-lg p-6 text-black backdrop:bg-noche/70"
+      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-lg p-6 text-black backdrop:bg-tinta/70"
     >
       <h2 id={titleId} className="nombre text-xl">
         {title}

@@ -270,6 +270,7 @@ function show_rates(): bool
 function service_shape(array $row, bool $withRate = true): array
 {
     $row['visible'] = (bool) $row['visible'];
+    $row['inclusiones'] = json_decode($row['inclusiones'], true) ?: [];
     if (!$withRate) {
         unset($row['tarifa']);
     }

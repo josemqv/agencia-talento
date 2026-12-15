@@ -40,24 +40,25 @@ const pending = () => new Promise(() => {})
 describe('anclajes de la web', () => {
   const pub = { 'GET settings.php': settings, 'GET talent.php': [ana], 'GET services.php': services }
 
-  it('"Contacto" lleva el foco al pie', async () => {
+  it('"Contacto" del menú lleva el foco al pie', async () => {
     mockApi(pub)
     at('/')
-    const nav = within(screen.getByRole('navigation', { name: 'Principal' }))
     await screen.findByRole('heading', { name: 'Preguntas frecuentes' })
-    await userEvent.click(nav.getByRole('link', { name: 'Contacto' }))
-    expect(screen.getByRole('contentinfo')).toHaveFocus()
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir el menú' }))
+    const menu = within(await screen.findByRole('dialog', { name: 'Menú' }))
+    await userEvent.click(menu.getByRole('link', { name: 'Contacto' }))
+    await waitFor(() => expect(screen.getByRole('contentinfo')).toHaveFocus())
   })
 
-  it('"Preguntas" lleva el foco a las preguntas, también desde otra página', async () => {
+  it('"FAQ" lleva el foco a las preguntas, también desde otra página', async () => {
     mockApi(pub)
     at('/servicios')
     const nav = within(screen.getByRole('navigation', { name: 'Principal' }))
-    await userEvent.click(await nav.findByRole('link', { name: 'Preguntas' }))
+    await userEvent.click(await nav.findByRole('link', { name: 'FAQ' }))
     const section = await screen.findByRole('region', { name: 'Preguntas frecuentes' })
     await waitFor(() => expect(section).toHaveFocus())
     // Repetir el enlace vuelve a llevar el foco.
-    await userEvent.click(nav.getByRole('link', { name: 'Preguntas' }))
+    await userEvent.click(nav.getByRole('link', { name: 'FAQ' }))
     expect(section).toHaveFocus()
   })
 })

@@ -11,7 +11,7 @@ interface Props {
 /** Selector de imágenes con aspecto de botón; el input sigue siendo accesible con teclado. */
 export default function ImagePicker({ id, label, multiple, disabled, onFiles }: Props) {
   return (
-    <label className="btn btn-cobalto cursor-pointer has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-cobalto has-aria-disabled:cursor-not-allowed has-aria-disabled:opacity-45">
+    <label className="btn btn-tinta cursor-pointer has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-tinta has-aria-disabled:cursor-not-allowed has-aria-disabled:opacity-45">
       {label}
       <input
         id={id}

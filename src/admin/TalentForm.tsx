@@ -128,7 +128,7 @@ function Form({ talent, categories }: { talent?: Talent; categories: Category[] 
           <h2 className="nombre text-xl" aria-hidden="true">
             Contacto privado
           </h2>
-          <p className="text-sm text-grafito">Solo lo ves tú en este panel. Nunca se muestra en la web.</p>
+          <p className="text-sm text-piedra">Solo lo ves tú en este panel. Nunca se muestra en la web.</p>
         </div>
         <TextField label="Teléfono privado" type="tel" value={values.telefono} onChange={set('telefono')} maxLength={40} autoComplete="off" />
         <TextField label="Correo privado" type="email" value={values.email} onChange={set('email')} maxLength={190} autoComplete="off" />
@@ -137,7 +137,7 @@ function Form({ talent, categories }: { talent?: Talent; categories: Category[] 
       <ErrorMessage>{error}</ErrorMessage>
       <Success>{saved}</Success>
       <div>
-        <button type="submit" className="btn btn-cobalto w-full sm:w-auto" aria-disabled={busy}>
+        <button type="submit" className="btn btn-tinta w-full sm:w-auto" aria-disabled={busy}>
           {busy ? 'Guardando…' : talent ? 'Guardar cambios' : 'Crear perfil'}
         </button>
       </div>

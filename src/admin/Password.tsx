@@ -42,7 +42,7 @@ export default function Password() {
         <TextField label="Repite la contraseña nueva" {...PASSWORD_RULES} {...bind('repeat')} />
         <ErrorMessage>{error}</ErrorMessage>
         <Success>{saved}</Success>
-        <button type="submit" className="btn btn-cobalto" aria-disabled={busy}>
+        <button type="submit" className="btn btn-tinta" aria-disabled={busy}>
           Cambiar contraseña
         </button>
       </form>

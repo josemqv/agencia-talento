@@ -12,7 +12,7 @@ export interface Category {
 export interface Photo {
   id: number
   talent_id: number
-  /** Ruta relativa a uploads/: la URL es `/uploads/${archivo}`. */
+  /** Ruta relativa a uploads/ o, en los datos de ejemplo, https://. Ver uploadUrl(). */
   archivo: string
   principal: boolean
   orden: number
@@ -39,6 +39,18 @@ export interface Talent {
   /** Separados por comas. */
   idiomas: string
   medidas: string
+  genero: string
+  talla: string
+  calzado: string
+  ojos: string
+  cabello: string
+  /** Separadas por comas. */
+  especialidades: string
+  experiencia: string
+  /** Disponible para viajar. */
+  viaja: boolean
+  /** Aparece en la portada. */
+  destacado: boolean
   descripcion: string
   /** Ausente en respuestas públicas si `mostrar_tarifas` es false. */
   tarifa?: string
@@ -54,6 +66,7 @@ export interface Service {
   id: number
   nombre: string
   descripcion: string
+  inclusiones: string[]
   /** Ausente en respuestas públicas si `mostrar_tarifas` es false. */
   tarifa?: string
   /** Ruta relativa a uploads/. */
@@ -95,11 +108,22 @@ export interface Settings {
   instagram: string
   facebook: string
   tiktok: string
+  /** Las palabras entre *asteriscos* van en cursiva. */
   hero_titulo: string
   hero_texto: string
+  hero_imagen: string | null
   sobre_texto: string
   metricas: Metrica[]
   mostrar_tarifas: boolean
+  /** Sectores atendidos, separados por comas. */
+  sectores: string
+  privacidad: string
+  terminos: string
+  seo_titulo: string
+  seo_descripcion: string
+  /** G-… (Analytics 4) o GTM-… (Tag Manager). */
+  ga4_id: string
+  pixel_id: string
   faqs: Faq[]
 }
 

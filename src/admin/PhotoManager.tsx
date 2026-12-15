@@ -71,7 +71,7 @@ export default function PhotoManager({ talentId, name, initial }: Props) {
         </h2>
         <ImagePicker label="Añadir fotos" multiple disabled={busy} onFiles={upload} />
       </div>
-      <p className="mt-2 text-sm text-grafito">
+      <p className="mt-2 text-sm text-piedra">
         JPG, PNG o WebP de hasta 8 MB cada una. La foto principal es la portada del perfil.
       </p>
       <p role="status" className="mt-2 font-semibold">
@@ -91,11 +91,11 @@ export default function PhotoManager({ talentId, name, initial }: Props) {
             const last = index === photos.length - 1
             return (
               <li key={photo.id} className="flex flex-col gap-2">
-                <img src={uploadUrl(photo.archivo)} alt={`Foto ${n} de ${name}`} className="aspect-3/4 w-full bg-fondo object-cover" />
+                <img src={uploadUrl(photo.archivo)} alt={`Foto ${n} de ${name}`} className="aspect-3/4 w-full bg-papel object-cover" />
                 {/* Un solo botón en los dos estados, para que no se pierda el foco. */}
                 <button
                   type="button"
-                  className={`${SMALL} ${photo.principal ? 'bg-fondo aria-disabled:opacity-100' : 'btn-linea'}`}
+                  className={`${SMALL} ${photo.principal ? 'bg-papel aria-disabled:opacity-100' : 'btn-linea'}`}
                   aria-label={photo.principal ? `Principal: foto ${n}` : `Hacer principal la foto ${n}`}
                   aria-disabled={photo.principal || busy}
                   onClick={() =>

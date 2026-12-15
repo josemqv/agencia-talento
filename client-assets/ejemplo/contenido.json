@@ -1,81 +1,124 @@
 {
-    "categorias": [
-        "Edecanes",
-        "Protocolo",
-        "Pasarela",
-        "Activaciones"
-    ],
-    "servicios": [
-        {
-            "nombre": "Edecanes AAA",
-            "descripcion": "Atención e imagen para stands, lanzamientos y eventos de marca. (Texto de ejemplo.)",
-            "tarifa": "Desde $000.000 por jornada (ejemplo)"
-        },
-        {
-            "nombre": "Protocolo VIP",
-            "descripcion": "Recepción y acompañamiento de invitados especiales y autoridades. (Texto de ejemplo.)",
-            "tarifa": "Desde $000.000 por jornada (ejemplo)"
-        },
-        {
-            "nombre": "Activaciones BTL",
-            "descripcion": "Promotores para activaciones, degustaciones y entrega de muestras. (Texto de ejemplo.)",
-            "tarifa": "Desde $000.000 por jornada (ejemplo)"
-        },
-        {
-            "nombre": "Modelos de Pasarela",
-            "descripcion": "Modelos para desfiles, muestras de moda y sesiones de catálogo. (Texto de ejemplo.)",
-            "tarifa": "Desde $000.000 por jornada (ejemplo)"
-        },
-        {
-            "nombre": "Staff de Congresos",
-            "descripcion": "Registro, acreditación y apoyo en salas para congresos y ferias. (Texto de ejemplo.)",
-            "tarifa": "Desde $000.000 por jornada (ejemplo)"
-        }
-    ],
-    "faqs": [
-        {
-            "pregunta": "¿Cómo solicito una cotización?",
-            "respuesta": "Escríbenos por WhatsApp o correo con la fecha, la ciudad y el tipo de evento. (Respuesta de ejemplo.)"
-        },
-        {
-            "pregunta": "¿Con cuánta anticipación debo reservar?",
-            "respuesta": "Recomendamos al menos una semana. (Respuesta de ejemplo.)"
-        },
-        {
-            "pregunta": "¿Trabajan fuera de la ciudad?",
-            "respuesta": "Sí, con costos de desplazamiento aparte. (Respuesta de ejemplo.)"
-        },
-        {
-            "pregunta": "¿Son reales los perfiles de este sitio?",
-            "respuesta": "No: son datos de ejemplo con siluetas dibujadas, para probar el catálogo."
-        }
-    ],
-    "ajustes": {
-        "nombre_agencia": "Agencia de Ejemplo",
-        "whatsapp": "000 000 0000",
-        "correo": "contacto@example.com",
-        "telefono": "000 000 0000",
-        "direccion": "Calle Ejemplo 123, Ciudad Ficticia",
-        "instagram": "https://example.com/instagram",
-        "facebook": "https://example.com/facebook",
-        "tiktok": "https://example.com/tiktok",
-        "hero_titulo": "Talento para tu próximo evento",
-        "hero_texto": "Edecanes, protocolo, pasarela y activaciones. Contenido de ejemplo para probar el sitio.",
-        "sobre_texto": "Agencia ficticia creada como ejemplo. Sustituye este texto desde el panel de administración.",
-        "metricas": [
-            {
-                "etiqueta": "Eventos (ejemplo)",
-                "valor": "120+"
-            },
-            {
-                "etiqueta": "Perfiles (ejemplo)",
-                "valor": "8"
-            },
-            {
-                "etiqueta": "Ciudades (ejemplo)",
-                "valor": "4"
-            }
-        ],
-        "mostrar_tarifas": false
+  "categorias": [
+    "Edecanes AAA",
+    "Modelos comerciales",
+    "Protocolo bilingüe",
+    "Activaciones BTL"
+  ],
+  "servicios": [
+    {
+      "nombre": "Edecanes AAA",
+      "descripcion": "Anfitrionas y anfitriones para stands, lanzamientos y eventos de marca, con guion y vestuario alineados a tu campaña.",
+      "inclusiones": [
+        "Selección por perfil e idioma",
+        "Capacitación de marca",
+        "Coordinación en sitio"
+      ],
+      "tarifa": "",
+      "imagen": "https://images.unsplash.com/photo-1781559877355-48eaba6a19a0?auto=format&fit=crop&w=1600&q=80"
+    },
+    {
+      "nombre": "Modelos comerciales y pasarela",
+      "descripcion": "Talento para desfiles, catálogo, campaña y presentación de producto. Casting previo con book actualizado.",
+      "inclusiones": [
+        "Casting y fitting",
+        "Libro de fotos y medidas",
+        "Acuerdo de uso de imagen"
+      ],
+      "tarifa": "",
+      "imagen": "https://images.unsplash.com/photo-1571924848943-25c2c95bbb4b?auto=format&fit=crop&w=1600&q=80"
+    },
+    {
+      "nombre": "Protocolo bilingüe",
+      "descripcion": "Recepción de invitados, mesas de honor y entregas de premios en español e inglés para actos corporativos e institucionales.",
+      "inclusiones": [
+        "Recepción y acreditación",
+        "Atención a invitados VIP",
+        "Jefatura de protocolo"
+      ],
+      "tarifa": "",
+      "imagen": "https://images.unsplash.com/photo-1760324457032-cdbf91381531?auto=format&fit=crop&w=1600&q=80"
+    },
+    {
+      "nombre": "Activaciones BTL",
+      "descripcion": "Equipos para punto de venta, sampling y experiencias de marca, con reporte al cierre de cada jornada.",
+      "inclusiones": [
+        "Equipo y supervisión",
+        "Registro fotográfico",
+        "Reporte de resultados"
+      ],
+      "tarifa": "",
+      "imagen": "https://images.unsplash.com/photo-1768508662436-c0ab87329d17?auto=format&fit=crop&w=1600&q=80"
     }
+  ],
+  "eventos": [
+    {
+      "nombre": "Gala corporativa",
+      "imagen": "https://images.unsplash.com/photo-1768508950719-4d76978fdf44?auto=format&fit=crop&w=1600&q=80"
+    },
+    {
+      "nombre": "Presentación de colección",
+      "imagen": "https://images.unsplash.com/photo-1784850350614-5e737b4648ca?auto=format&fit=crop&w=1600&q=80"
+    },
+    {
+      "nombre": "Coctel de lanzamiento",
+      "imagen": "https://images.unsplash.com/photo-1768508665663-fa483a0cb208?auto=format&fit=crop&w=1600&q=80"
+    }
+  ],
+  "faqs": [
+    {
+      "pregunta": "¿Cómo solicito una cotización?",
+      "respuesta": "Añade al casting los perfiles que te interesen, completa la fecha y el tipo de evento, y envíanos la selección por WhatsApp o correo. Respondemos con disponibilidad y propuesta."
+    },
+    {
+      "pregunta": "¿Con cuánta anticipación debo reservar?",
+      "respuesta": "Recomendamos dos semanas para eventos corporativos. Con menos tiempo también podemos ayudarte, según disponibilidad."
+    },
+    {
+      "pregunta": "¿Trabajan fuera de la ciudad?",
+      "respuesta": "Sí. Cada ficha indica si la persona está disponible para viajar. El traslado y los viáticos se cotizan aparte."
+    },
+    {
+      "pregunta": "¿Qué jornadas manejan?",
+      "respuesta": "Media jornada de 4 horas, jornada de 8 horas y evento completo. Las horas extra se acuerdan antes del evento."
+    },
+    {
+      "pregunta": "¿Puedo compartir mi selección con mi equipo?",
+      "respuesta": "Sí. En el casting hay un enlace que abre la misma selección en cualquier dispositivo."
+    }
+  ],
+  "ajustes": {
+    "nombre_agencia": "Maison Talento",
+    "whatsapp": "000 000 0000",
+    "correo": "casting@example.com",
+    "telefono": "000 000 0000",
+    "direccion": "Avenida Central 100, San José",
+    "instagram": "https://example.com/instagram",
+    "facebook": "",
+    "tiktok": "https://example.com/tiktok",
+    "hero_titulo": "Talento que define tu *próximo evento*",
+    "hero_texto": "Modelos, edecanes y protocolo bilingüe para marcas que cuidan cada detalle.",
+    "hero_imagen": "https://images.unsplash.com/photo-1574015974293-817f0ebebb74?auto=format&fit=crop&w=1600&q=80",
+    "sobre_texto": "Seleccionamos personas, no solo perfiles. Cada integrante del catálogo pasa por entrevista, prueba de cámara y formación en protocolo antes de representar a una marca.\n\nAcompañamos cada proyecto desde el casting hasta el cierre del evento, con una sola persona de contacto.",
+    "sectores": "Automotriz, Banca, Moda, Tecnología, Salud, Hotelería, Bebidas premium, Inmobiliario",
+    "metricas": [
+      {
+        "etiqueta": "Eventos al año",
+        "valor": "120"
+      },
+      {
+        "etiqueta": "Perfiles activos",
+        "valor": "6"
+      },
+      {
+        "etiqueta": "Idiomas",
+        "valor": "5"
+      }
+    ],
+    "privacidad": "Esta es una política de ejemplo. Sustitúyela por la de tu agencia desde el panel antes de publicar el sitio.\n\nQué datos recibimos\nLos que tú nos envías por WhatsApp o correo al pedir una cotización o postularte: nombre, teléfono, correo y los detalles del evento.\n\nPara qué los usamos\nSolo para responder tu solicitud, preparar la propuesta y coordinar el servicio contratado.\n\nDatos del talento\nEl catálogo muestra únicamente la información profesional que cada persona autorizó. El teléfono y el correo personales nunca se publican.\n\nTus derechos\nPuedes pedir que corrijamos o eliminemos tus datos escribiendo al correo de contacto de la agencia.",
+    "terminos": "Estos son términos de ejemplo. Sustitúyelos por los de tu agencia desde el panel antes de publicar el sitio.\n\nCotizaciones\nLas selecciones enviadas desde el sitio son solicitudes, no reservas. La disponibilidad se confirma por escrito.\n\nReservas y cancelaciones\nLas condiciones de anticipo, cambios y cancelación se indican en cada propuesta.\n\nUso de imagen\nLas fotografías del catálogo son propiedad de la agencia o de sus autores. No pueden reproducirse sin autorización escrita.",
+    "seo_titulo": "Maison Talento | Modelos, edecanes y protocolo para eventos",
+    "seo_descripcion": "Agencia de modelos, edecanes AAA y protocolo bilingüe. Explora el catálogo, arma tu casting y solicita tu cotización.",
+    "mostrar_tarifas": false
+  }
 }

@@ -156,6 +156,8 @@ export default function PhotoManager({ talentId, name, initial }: Props) {
                 draggable={!busy}
                 onDragStart={(event) => {
                   event.dataTransfer.effectAllowed = "move";
+                  // Firefox no inicia el arrastre si no hay datos en la transferencia.
+                  event.dataTransfer.setData("text/plain", String(photo.id));
                   setDragged(index);
                 }}
                 onDragEnd={() => setDragged(null)}

@@ -250,7 +250,7 @@ function Form({ settings }: { settings: SiteSettings }) {
       <div
         role="tablist"
         aria-label="Secciones de ajustes"
-        className="flex gap-1 overflow-x-auto border-b border-borde"
+        className="grid grid-cols-2 gap-x-1 border-b border-borde sm:flex"
         onKeyDown={tabKeys}
       >
         {TABS.map(([id, label]) => (
@@ -262,7 +262,7 @@ function Form({ settings }: { settings: SiteSettings }) {
             aria-selected={tab === id}
             aria-controls={`panel-${id}`}
             tabIndex={tab === id ? 0 : -1}
-            className={`min-h-11 shrink-0 border-b-2 px-3 text-sm font-semibold whitespace-nowrap ${tab === id ? "border-tinta text-tinta" : "border-transparent text-piedra hover:text-tinta"}`}
+            className={`min-h-11 border-b-2 px-3 text-left text-sm font-semibold sm:shrink-0 sm:whitespace-nowrap ${tab === id ? "border-tinta text-tinta" : "border-transparent text-piedra hover:text-tinta"}`}
             onClick={() => setTab(id)}
           >
             {label}

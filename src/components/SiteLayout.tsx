@@ -168,7 +168,8 @@ export default function SiteLayout() {
               </div>
             </header>
 
-            <main id="contenido" ref={main} tabIndex={-1} className="grow">
+            {/* min-h: el pie no asoma antes que el contenido y no da un salto al llegar este. */}
+            <main id="contenido" ref={main} tabIndex={-1} className="min-h-svh grow">
               <Outlet />
             </main>
             <Footer />

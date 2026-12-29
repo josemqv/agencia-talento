@@ -29,7 +29,7 @@ export default function ServiceIndex({ services }: { services: Service[] }) {
                     alt=""
                     loading="lazy"
                     decoding="async"
-                    className="mt-5 aspect-3/2 w-full object-cover lg:hidden"
+                    className="mt-5 aspect-4/5 w-full object-cover sm:max-w-md lg:hidden"
                   />
                 )}
               </span>

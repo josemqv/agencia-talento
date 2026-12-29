@@ -12,8 +12,9 @@ import Panel from './Panel'
 import QuoteButtons from './QuoteButtons'
 import { ErrorState, Loading } from './States'
 
+// relative: contiene al input oculto; si no, al enfocarlo se desplazaría el cajón entero.
 const CHIP =
-  'rotulo flex min-h-11 cursor-pointer items-center justify-center border border-borde px-2 text-center tracking-[0.06em] transition has-checked:border-tinta has-checked:bg-tinta has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2'
+  'rotulo relative flex min-h-11 cursor-pointer items-center justify-center border border-borde px-2 text-center tracking-[0.06em] transition has-checked:border-tinta has-checked:bg-tinta has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2'
 
 const Campo = ({ label, children }: { label: string; children: ReactNode }) => (
   <label className="block min-w-0">

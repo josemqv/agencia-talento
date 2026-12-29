@@ -91,7 +91,7 @@ export default function TalentList() {
             return (
               <li key={talent.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg bg-white p-3">
                 {photo ? (
-                  <img src={uploadUrl(photo.archivo)} alt="" className="h-20 w-15 object-cover" />
+                  <img src={uploadUrl(photo.archivo, 200)} alt="" className="h-20 w-15 object-cover" />
                 ) : (
                   <Monograma nombre={talent.nombre} className="h-20 w-15" />
                 )}

@@ -42,11 +42,13 @@ RedirectMatch 403 "(?i)^/uploads/.*\.(php[0-9]?|phtml|phar)(/|$)"
     RewriteRule ^((catalogo|servicios|agencia|postulate|privacidad|terminos)/?)?$ modelo.php [L]
 
     # Lo que existe se entrega tal cual. Un recurso, una foto o un endpoint que
-    # falta es un 404; cualquier otra ruta la resuelve la aplicación.
+    # falta es un 404. El panel y el enlace corto al casting los resuelve la
+    # aplicación; para cualquier otra ruta, modelo.php entrega su aviso con un 404.
     RewriteCond %{REQUEST_FILENAME} -f
     RewriteRule ^ - [L]
     RewriteRule ^(api|uploads|assets|\.well-known)/ - [L]
-    RewriteRule ^ index.html [L]
+    RewriteRule ^(admin(/|$)|seleccion/?$) index.html [L]
+    RewriteRule ^ modelo.php [L]
 </IfModule>
 
 <IfModule mod_headers.c>

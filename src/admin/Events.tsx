@@ -49,7 +49,7 @@ export default function Events() {
   return (
     <>
       <PageTitle>Eventos</PageTitle>
-      <p className="mb-4">Fotos de trabajos realizados. La primera de la lista es la portada del sitio.</p>
+      <p className="mb-4">Fotos de trabajos realizados. Si no subes una foto de portada en Ajustes, se usa la primera de esta lista.</p>
       <form onSubmit={submit} className={`${PANEL} mb-4 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end`}>
         <TextField label="Nombre del evento" value={nombre} onChange={setNombre} required maxLength={120} />
         <button type="submit" className="btn btn-tinta" aria-disabled={busy}>
@@ -62,7 +62,7 @@ export default function Events() {
         <ul className="grid gap-3">
           {list.items.map((item, index) => (
             <li key={item.id} className="flex flex-wrap items-center gap-3 rounded-lg bg-white p-3">
-              {item.imagen && <img src={uploadUrl(item.imagen)} alt="" className="aspect-4/3 w-24 object-cover" />}
+              {item.imagen && <img src={uploadUrl(item.imagen, 300)} alt="" className="aspect-4/3 w-24 object-cover" />}
               <h2 className="nombre min-w-40 flex-1 text-lg">{item.nombre}</h2>
               <ImagePicker
                 id={`imagen-evento-${item.id}`}

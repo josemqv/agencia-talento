@@ -136,8 +136,14 @@ describe('.htaccess', () => {
   })
 
   it('manda las rutas de la aplicación a index.html', () => {
-    for (const path of ['/admin', '/admin/ajustes', '/seleccion', '/no-existe']) {
+    for (const path of ['/admin', '/admin/', '/admin/ajustes', '/seleccion']) {
       expect(route(path)).toBe('index.html')
+    }
+  })
+
+  it('manda lo desconocido a modelo.php, que responde 404', () => {
+    for (const path of ['/no-existe', '/administrador', '/modelo', '/catalogo/otra']) {
+      expect(route(path)).toBe('modelo.php')
     }
   })
 

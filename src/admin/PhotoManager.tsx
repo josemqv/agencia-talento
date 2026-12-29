@@ -31,9 +31,13 @@ export default function PhotoManager({ talentId, name, initial }: Props) {
         setPhotos(await uploadImage<Photo[]>("talent", file, talentId));
         done++;
       } catch (failure) {
+        // El servidor ya nombra el archivo en algunos avisos.
+        const message = (failure as Error).message;
         setErrors((previous) => [
           ...previous,
-          `${file.name}: ${(failure as Error).message}`,
+          message.startsWith(`${file.name}: `)
+            ? message
+            : `${file.name}: ${message}`,
         ]);
       }
     }
@@ -175,7 +179,7 @@ export default function PhotoManager({ talentId, name, initial }: Props) {
                 }}
               >
                 <img
-                  src={uploadUrl(photo.archivo)}
+                  src={uploadUrl(photo.archivo, 600)}
                   alt={`Foto ${n} de ${name}`}
                   className="aspect-3/4 w-full cursor-grab bg-papel object-cover object-top"
                   draggable={false}

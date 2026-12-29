@@ -108,7 +108,7 @@ Cuerpo `{"current": "...", "password": "..."}`. Sesión + CSRF.
 
 ## events.php
 
-Galería de trabajos realizados. Mismas operaciones comunes que services (lectura, `?admin=1`, crear, editar, borrar, `action=reorder`). Forma: `{ id, nombre, imagen, visible, orden }`. `nombre` obligatorio, máx. 120. La foto se sube por `upload.php` con `target=event`. La lectura pública solo devuelve los visibles que ya tienen foto. La primera es la portada del sitio.
+Galería de trabajos realizados. Mismas operaciones comunes que services (lectura, `?admin=1`, crear, editar, borrar, `action=reorder`). Forma: `{ id, nombre, imagen, visible, orden }`. `nombre` obligatorio, máx. 120. La foto se sube por `upload.php` con `target=event`. La lectura pública solo devuelve los visibles que ya tienen foto. La primera es la portada del sitio si no hay `hero_imagen`.
 
 ## settings.php
 

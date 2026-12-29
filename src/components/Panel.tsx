@@ -10,6 +10,8 @@ interface Props {
   side?: 'right' | 'full'
   className?: string
   onKeyDown?: (event: KeyboardEvent) => void
+  /** Ya cerrado del todo y con el foco devuelto. */
+  onExited?: () => void
   children: ReactNode
 }
 
@@ -17,11 +19,11 @@ interface Props {
  * Ventana sobre la página (casting, visor de fotos, menú). Es un <dialog> nativo: el
  * navegador encierra el foco, cierra con Escape y devuelve el foco al botón que la abrió.
  */
-export default function Panel({ open, ...props }: Props) {
-  return <AnimatePresence>{open && <Ventana key="ventana" {...props} />}</AnimatePresence>
+export default function Panel({ open, onExited, ...props }: Props) {
+  return <AnimatePresence onExitComplete={onExited}>{open && <Ventana key="ventana" {...props} />}</AnimatePresence>
 }
 
-function Ventana({ onClose, label, side = 'right', className = '', onKeyDown, children }: Omit<Props, 'open'>) {
+function Ventana({ onClose, label, side = 'right', className = '', onKeyDown, children }: Omit<Props, 'open' | 'onExited'>) {
   const ref = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => {
     const dialog = ref.current!
@@ -43,7 +45,7 @@ function Ventana({ onClose, label, side = 'right', className = '', onKeyDown, ch
       initial="cerrado"
       animate="abierto"
       exit="cerrado"
-      className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-transparent text-tinta backdrop:bg-transparent"
+      className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-clip bg-transparent text-tinta backdrop:bg-transparent"
     >
       <m.div
         aria-hidden="true"

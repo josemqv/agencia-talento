@@ -28,8 +28,10 @@ export function fechaLarga(iso: string): string {
 
 /** Mensaje para WhatsApp o correo: solo las líneas con dato. */
 export function mensajeCasting(talents: Talent[], s: Solicitud): string {
-  const desde = fechaLarga(s.desde)
-  const hasta = s.hasta !== s.desde ? fechaLarga(s.hasta) : ''
+  // Escritas al revés (el navegador no lo impide), se envían en orden.
+  const [inicio, fin] = s.desde && s.hasta && s.hasta < s.desde ? [s.hasta, s.desde] : [s.desde, s.hasta]
+  const desde = fechaLarga(inicio)
+  const hasta = fin !== inicio ? fechaLarga(fin) : ''
   const detalles = [
     ['Evento', s.evento],
     ['Fecha', desde && hasta ? `del ${desde} al ${hasta}` : desde || (hasta && `hasta el ${hasta}`)],

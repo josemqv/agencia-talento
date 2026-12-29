@@ -1,10 +1,11 @@
 import { domAnimation, LazyMotion, m, MotionConfig } from 'framer-motion'
 import { Menu, UsersRound, X } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation, useSearchParams } from 'react-router'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigationType, useSearchParams } from 'react-router'
 import { useAnalitica } from '../lib/analitica'
 import { addCodes, parseCodes, useCasting } from '../lib/casting'
 import { soloDigitos, whatsappUrl } from '../lib/contact'
+import { colocarMientrasCarga, recordarAltura, volverAAltura } from '../lib/desplazamiento'
 import { agencyLd, useJsonLd } from '../lib/seo'
 import type { Settings } from '../lib/types'
 import { useResource } from '../lib/useResource'
@@ -40,11 +41,13 @@ const WhatsAppIcon = () => (
 export default function SiteLayout() {
   const { data: settings, error, reload } = useResource<Settings>('settings.php')
   const { pathname, hash, key } = useLocation()
+  const navigation = useNavigationType()
   const [params, setParams] = useSearchParams()
   const main = useRef<HTMLElement>(null)
   const previousPath = useRef(pathname)
   const [menu, setMenu] = useState(false)
   const [casting, setCasting] = useState(false)
+  const [arriba, setArriba] = useState(true)
   const openCasting = useCallback(() => setCasting(true), [])
   const count = useCasting().length
   const loaded = settings !== null
@@ -69,24 +72,49 @@ export default function SiteLayout() {
     )
   }, [shared, setParams])
 
-  // Al cambiar de página: arriba y con el foco en el contenido (lectores de pantalla).
+  // Se anota la altura de cada página para recuperarla con "atrás".
+  const entry = useRef(key)
+  useLayoutEffect(() => {
+    entry.current = key
+  }, [key])
+  useEffect(() => {
+    const onScroll = () => {
+      recordarAltura(entry.current)
+      setArriba(window.scrollY < 120)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  // Al cambiar de página: arriba (o donde se estaba, al volver atrás) y con el foco en
+  // el contenido (lectores de pantalla).
   useEffect(() => {
     if (previousPath.current === pathname) return
     previousPath.current = pathname
-    document.documentElement.scrollTo?.({ top: 0, behavior: 'instant' })
     main.current?.focus({ preventScroll: true })
+    const volver = navigation === 'POP' ? volverAAltura(key) : undefined
+    if (!volver) document.documentElement.scrollTo?.({ top: 0, behavior: 'instant' })
+    return volver
+    // Solo al cambiar de página: la clave también cambia al filtrar el catálogo.
   }, [pathname])
   useEffect(() => setMenu(false), [key])
 
   // Los anclajes (#contacto, #preguntas) existen cuando llegan los datos. El foco
   // va con la vista: si no, el siguiente Tab volvería al menú.
+  // Desde el menú se repite al cerrarse, porque devuelve el foco a su botón.
+  const anclaDelMenu = useRef(false)
+  const [salto, setSalto] = useState(0)
   const failed = error !== null
   useEffect(() => {
     if (!hash || !(loaded || failed)) return
-    const target = document.getElementById(hash.slice(1))
-    target?.scrollIntoView?.()
-    target?.focus({ preventScroll: true })
-  }, [hash, key, loaded, failed])
+    const id = hash.slice(1)
+    document.getElementById(id)?.focus({ preventScroll: true })
+    // Lo que hay encima (perfiles, servicios) puede llegar después y empujarlo.
+    return colocarMientrasCarga(() => {
+      document.getElementById(id)?.scrollIntoView?.()
+      return false
+    })
+  }, [hash, key, loaded, failed, salto])
 
   const nav = NAV.filter((item) => item.to !== '/#preguntas' || settings?.faqs.length)
   const whatsapp = settings ? soloDigitos(settings.whatsapp) : ''
@@ -146,18 +174,33 @@ export default function SiteLayout() {
             <Footer />
 
             {whatsapp && (
-              <a
-                href={whatsappUrl(whatsapp, mensaje)}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Escribir por WhatsApp"
-                className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 grid size-12 place-items-center rounded-full border border-white/25 bg-tinta text-white shadow-lg transition hover:bg-white hover:text-tinta sm:right-6 sm:bottom-6"
-              >
-                <WhatsAppIcon />
-              </a>
+              <aside aria-label="Contacto rápido">
+                {/* En el móvil taparía las categorías de la portada: aparece al bajar. */}
+                <a
+                  href={whatsappUrl(whatsapp, mensaje)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Escribir por WhatsApp"
+                  className={`fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 grid size-12 place-items-center rounded-full border border-white/25 bg-tinta text-white shadow-lg transition hover:bg-white hover:text-tinta sm:right-6 sm:bottom-6 ${
+                    pathname === '/' && arriba ? 'max-sm:invisible max-sm:opacity-0' : ''
+                  }`}
+                >
+                  <WhatsAppIcon />
+                </a>
+              </aside>
             )}
 
-            <Panel open={menu} onClose={() => setMenu(false)} label="Menú" side="full" className="sobre-oscuro bg-tinta text-white">
+            <Panel
+              open={menu}
+              onClose={() => setMenu(false)}
+              onExited={() => {
+                if (anclaDelMenu.current) setSalto((n) => n + 1)
+                anclaDelMenu.current = false
+              }}
+              label="Menú"
+              side="full"
+              className="sobre-oscuro bg-tinta text-white"
+            >
               <div className="marco flex h-18 shrink-0 items-center justify-between">
                 <Logo className="text-[1.375rem]" />
                 <button type="button" aria-label="Cerrar" className="-mr-3 grid size-11 place-items-center" onClick={() => setMenu(false)}>
@@ -174,7 +217,13 @@ export default function SiteLayout() {
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.6, ease: SUAVE, delay: 0.1 + i * 0.05 }}
                     >
-                      <Link to={item.to} className="titular block py-4 text-5xl">
+                      <Link
+                        to={item.to}
+                        className="titular block py-4 text-5xl"
+                        onClick={() => {
+                          anclaDelMenu.current = item.to.includes('#')
+                        }}
+                      >
                         {item.label}
                       </Link>
                     </m.li>

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { apiGet, apiSend } from '../lib/api'
 import { checkProfiles, decodeText, objectRows, parseCsv, readXlsx, SheetError, sheetRows, type SheetProfile, type SheetRow } from '../lib/hoja'
+import { plano } from '../lib/filtros'
 import type { Category, Talent } from '../lib/types'
 import { ErrorMessage, PageTitle, PANEL, Success } from './ui'
 import { useUnsavedWarning } from './unsaved'
@@ -16,7 +17,8 @@ interface Plan {
   unknown: string[]
 }
 
-const clave = (text: string) => text.trim().toLowerCase()
+/** Como compara la base: sin distinguir mayúsculas ni tildes ("Bilingue" es "Bilingüe"). */
+const clave = plano
 
 async function readRows(file: File): Promise<{ rows: SheetRow[]; unknown: string[] }> {
   const bytes = new Uint8Array(await file.arrayBuffer())
@@ -94,7 +96,12 @@ export default function Importer() {
           apiGet<Category[]>('categories.php?admin=1'),
         ])
         const known = new Set(categories.map((c) => clave(c.nombre)))
-        const newCategories = [...new Set(checked.profiles.map((p) => p.categoria.trim()).filter((c) => c && !known.has(clave(c))))]
+        const nuevas = new Map<string, string>()
+        for (const { categoria } of checked.profiles) {
+          const key = clave(categoria)
+          if (key && !known.has(key) && !nuevas.has(key)) nuevas.set(key, categoria.trim())
+        }
+        const newCategories = [...nuevas.values()]
         setPlan({
           file: file.name,
           profiles: checked.profiles,
